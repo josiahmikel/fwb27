@@ -36,5 +36,66 @@
   "gridCols": 0,
   "coverScale": 1,
   "showFooter": true,
-  "configHidden": []
+  "configHidden": [
+    {
+      "entry": "198085749522",
+      "title": "Inside Voice",
+      "artist": "Stargirl Mare",
+      "cover": "https://cdn-images.dzcdn.net/images/cover/3254f74e5350d0a2ce5fb0c5170ec07d/1000x1000-000000-80-0-0.jpg"
+    },
+    {
+      "entry": "198087917448",
+      "title": "Garden Tapes",
+      "artist": "Stargirl Mare",
+      "cover": "https://cdn-images.dzcdn.net/images/cover/8ea9b54f073359de3797d5b408369858/1000x1000-000000-80-0-0.jpg"
+    },
+    {
+      "entry": "197852754714",
+      "title": "Is It Already Over?",
+      "artist": "Stargirl Mare",
+      "cover": "https://cdn-images.dzcdn.net/images/cover/8717504f7d41e627b4c1654471440fd5/1000x1000-000000-80-0-0.jpg"
+    },
+    {
+      "entry": "198887189267",
+      "title": "Do You Miss Me When You Think of San Francisco",
+      "artist": "Stargirl Mare",
+      "cover": "https://cdn-images.dzcdn.net/images/cover/0b9bacbe947a893194dcf9f693e18dcc/1000x1000-000000-80-0-0.jpg"
+    },
+    {
+      "entry": "198887257492",
+      "title": "They Know You",
+      "artist": "Stargirl Mare",
+      "cover": "https://cdn-images.dzcdn.net/images/cover/62d4990a85e49190899d5a68c0e48f8d/1000x1000-000000-80-0-0.jpg"
+    },
+    {
+      "entry": "198669497313",
+      "title": "you'd rather die",
+      "artist": "Stargirl Mare",
+      "cover": "https://cdn-images.dzcdn.net/images/cover/31ff96a0094b8a6a1d8f72c926a340f5/1000x1000-000000-80-0-0.jpg"
+    },
+    {
+      "entry": "198081358926",
+      "title": "Valentine",
+      "artist": "Stargirl Mare",
+      "cover": "https://cdn-images.dzcdn.net/images/cover/3b358fbdb31e740aa71a1cdc13149cbb/1000x1000-000000-80-0-0.jpg"
+    },
+    {
+      "entry": "197994450581",
+      "title": "The Sun Will Come Up Again",
+      "artist": "Stargirl Mare",
+      "cover": "https://cdn-images.dzcdn.net/images/cover/5d5b24ab7cdf581adfcb748f66fb21ad/1000x1000-000000-80-0-0.jpg"
+    },
+    {
+      "entry": "197851773259",
+      "title": "Sharpshooter 35 mm",
+      "artist": "Stargirl Mare",
+      "cover": "https://cdn-images.dzcdn.net/images/cover/dafaa590e9385ed625343ef3b04c1fe8/1000x1000-000000-80-0-0.jpg"
+    },
+    {
+      "entry": "198674771828",
+      "title": "Dolly Dahlia",
+      "artist": "stargirl ✰ mare",
+      "cover": "https://cdn-images.dzcdn.net/images/cover/aca2201f3162d246924401087eb0da0f/1000x1000-000000-80-0-0.jpg"
+    }
+  ]
 }
