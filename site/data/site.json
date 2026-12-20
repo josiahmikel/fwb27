@@ -22,14 +22,15 @@
     "pestworldwide",
     "zaiyo",
     "April Fridae",
-    "eliesriot",
     "Aster Sterling",
     "Stargirl Mare",
     "stargirl ✰ mare",
     "plugp"
   ],
   "hide": 12,
-  "stopWatching": [],
+  "stopWatching": [
+    "eliesriot"
+  ],
   "description": "",
   "shareImage": "",
   "favicon": "",
