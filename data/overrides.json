@@ -16,6 +16,8 @@
     }
   },
   "order": [],
-  "stopWatching": [],
+  "stopWatching": [
+    "eliesriot"
+  ],
   "unhide": []
 }
