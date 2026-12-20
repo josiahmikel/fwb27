@@ -325,7 +325,7 @@ async function storeCloudConnection(conn, password) {
 async function forgetCloudConnection() {
   const c = gh(); if (!c) return;
   const api = `https://api.github.com/repos/${c.repo}/contents/site/admin/gh.enc.json`, h = { Authorization: 'Bearer ' + c.token, Accept: 'application/vnd.github+json' };
-  const g = await fetch(`${api}?ref=${encodeURIComponent(c.branch || 'main')}`, { headers: h });
+  const g = await fetch(`${api}?ref=${encodeURIComponent(c.branch || 'main')}&_=${Date.now()}`, { headers: h, cache: 'no-store' });
   if (!g.ok) { if (g.status === 404) return; throw new Error('GitHub said ' + g.status); }
   const d = await fetch(api, { method: 'DELETE', headers: h, body: JSON.stringify({ message: 'Admin: forget the connection on all devices', sha: (await g.json()).sha, branch: c.branch || 'main' }) });
   if (!d.ok) throw new Error('Could not remove the saved connection: GitHub said ' + d.status);
@@ -335,10 +335,16 @@ const b64utf8 = (str) => btoa(unescape(encodeURIComponent(str)));
 async function ghPut(path, contentB64, message, conn) {
   const c = conn || gh(); const api = `https://api.github.com/repos/${c.repo}/contents/${path}`;
   const h = { Authorization: 'Bearer ' + c.token, Accept: 'application/vnd.github+json' };
-  const g = await fetch(`${api}?ref=${encodeURIComponent(c.branch || 'main')}`, { headers: h });
-  const sha = g.ok ? (await g.json()).sha : undefined;
-  const p = await fetch(api, { method: 'PUT', headers: h, body: JSON.stringify({ message, content: contentB64, branch: c.branch || 'main', sha }) });
-  if (!p.ok) throw new Error('GitHub said ' + p.status + ' ' + ((await p.json().catch(() => ({}))).message || ''));
+  // GitHub answers "409 does not match <sha>" when the file changed since we looked (or when the browser reused an old answer),
+  // so always ask fresh and, if it still collides, look again and retry
+  for (let attempt = 0; attempt < 5; attempt++) {
+    const g = await fetch(`${api}?ref=${encodeURIComponent(c.branch || 'main')}&_=${Date.now()}`, { headers: h, cache: 'no-store' });
+    const sha = g.ok ? (await g.json()).sha : undefined;
+    const p = await fetch(api, { method: 'PUT', headers: h, body: JSON.stringify({ message, content: contentB64, branch: c.branch || 'main', sha }) });
+    if (p.ok) return;
+    if ((p.status === 409 || p.status === 422) && attempt < 4) { await new Promise((r) => setTimeout(r, 400 * (attempt + 1))); continue; }
+    throw new Error('GitHub said ' + p.status + ' ' + ((await p.json().catch(() => ({}))).message || ''));
+  }
 }
 async function persist(next, what) {
   const text = JSON.stringify(next, null, 2) + '\n';
