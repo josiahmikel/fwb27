@@ -773,7 +773,7 @@ function fillHL(i) {
     const others = data
       .map((item, idx) => ({ item, idx }))
       .filter(({ item, idx }) => idx !== i && artistKey && (item.artist || '').trim().toLowerCase() === artistKey);
-    const vids = artistKey ? data.flatMap((item) => ((item.artist || '').trim().toLowerCase() === artistKey ? (item.videos || []).map((v) => ({ ...v, song: item.title, date: item.date })) : [])) : [];
+    const vids = artistKey ? data.flatMap((item, vi) => ((item.artist || '').trim().toLowerCase() === artistKey ? (item.videos || []).map((v) => ({ ...v, song: item.title, date: item.date, own: vi === i })) : [])) : [];
     if (others.length || vids.length) {
       let expanded = false;
       const head = moreBox.querySelector('.hl-more-head') || (() => {
@@ -805,7 +805,8 @@ function fillHL(i) {
           const kind = document.createElement('span'); kind.className = 'hl-more-year'; kind.textContent = 'Music video';
           btn.append(cov, name, kind); li.append(btn); return li;
         });
-        moreList.replaceChildren(...videoTiles, ...shown.map(({ item, idx }) => {
+        const ownVideos = videoTiles.filter((_, k) => vids[k].own), otherVideos = videoTiles.filter((_, k) => !vids[k].own);   // this song's own video first, then the music, then the other videos
+        moreList.replaceChildren(...ownVideos, ...shown.map(({ item, idx }) => {
           const li = document.createElement('li');
           li.dataset.artist = item.artist || '';
           const btn = document.createElement('button');
@@ -828,7 +829,7 @@ function fillHL(i) {
           li.append(btn);
           bindAprilSpin(li);
           return li;
-        }));
+        }), ...otherVideos);
         toggle.hidden = others.length <= limit;
         toggle.textContent = expanded ? 'Show less' : 'Show more';
       };
