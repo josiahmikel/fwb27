@@ -1,0 +1,21 @@
+{
+  "site": {},
+  "artists": [],
+  "added": [],
+  "releases": {
+    "upc:198476702280": {
+      "hidden": true
+    },
+    "upc:675642866156": {
+      "videos": [
+        {
+          "title": "pickup",
+          "url": "https://www.youtube.com/watch?v=hfgF8wSCb5E"
+        }
+      ]
+    }
+  },
+  "order": [],
+  "stopWatching": [],
+  "unhide": []
+}

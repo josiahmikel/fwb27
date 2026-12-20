@@ -1,0 +1,65 @@
+{
+  "labelName": "Friends With Bears Records",
+  "labelMatch": "friends with bears",
+  "musicbrainzLabelId": "3e6ba243-feab-4098-8db6-6c76ef932bbb",
+  "discoverFeaturedArtists": true,
+  "hide": [
+    "197631655249",
+    "0676126083342",
+    "198887189267",
+    "198887257492",
+    "198669497313",
+    "198674771828",
+    "198081358926",
+    "198085749522",
+    "198087917448",
+    "197994450581",
+    "197852754714",
+    "197851773259"
+  ],
+  "extraReleases": [],
+  "labelSearchNames": [
+    "Friends With Bears Records",
+    "Friends With Bears",
+    "friendswithbears",
+    "forevermore / Friends With Bears Records"
+  ],
+  "links": [],
+  "siteTitle": "Friends With Bears Records",
+  "siteUrl": "https://josiahmikel.github.io/fwb27",
+  "artists": [
+    {
+      "name": "zayok",
+      "deezerId": 195797757
+    },
+    {
+      "name": "creaturethief"
+    },
+    {
+      "name": "pestworldwide"
+    },
+    {
+      "name": "zaiyo"
+    },
+    {
+      "name": "April Fridae"
+    },
+    {
+      "name": "eliesriot"
+    },
+    {
+      "name": "Aster Sterling"
+    },
+    {
+      "name": "Stargirl Mare",
+      "deezerId": 412118892
+    },
+    {
+      "name": "stargirl \u2730 mare",
+      "deezerId": 394459761
+    },
+    {
+      "name": "plugp"
+    }
+  ]
+}

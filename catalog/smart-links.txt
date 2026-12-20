@@ -1,0 +1,2 @@
+# Smart links (the page made for each release). One per line; the updater reads each page's title and artist and matches it to the release.
+https://too.fm/pickup

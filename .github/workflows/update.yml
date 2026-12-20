@@ -1,0 +1,62 @@
+name: Update releases and deploy
+
+on:
+  schedule:
+    - cron: "17 * * * *"   # every hour, so a release that goes live the evening before its date is caught within the hour
+  workflow_dispatch:         # "Run workflow" button for an immediate check
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    outputs:
+      run: ${{ steps.due.outputs.run }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Is a release due soon?
+        id: due
+        run: |
+          # Runs every hour, but only does the full check around release dates, once a day (13:00 UTC), or when started by hand or by a push.
+          HOUR=$(date -u +%H)
+          if [ "${{ github.event_name }}" != "schedule" ] || [ "$HOUR" = "13" ] || [ "$(node scripts/due.mjs)" = "true" ]; then echo "run=true" >> "$GITHUB_OUTPUT"; else echo "run=false" >> "$GITHUB_OUTPUT"; echo "No release due: skipping."; fi
+      - name: Find new releases
+        if: steps.due.outputs.run == 'true'
+        env:
+          SPOTIFY_CLIENT_ID: ${{ secrets.SPOTIFY_CLIENT_ID }}
+          SPOTIFY_CLIENT_SECRET: ${{ secrets.SPOTIFY_CLIENT_SECRET }}
+          ODESLI_API_KEY: ${{ secrets.ODESLI_API_KEY }}
+        run: node scripts/update.mjs
+      - name: Save changes
+        if: steps.due.outputs.run == 'true'
+        run: |
+          git config user.name "release-bot"
+          git config user.email "release-bot@users.noreply.github.com"
+          git add -A site data
+          git diff --cached --quiet || (git commit -m "Update releases" && git push)
+      - uses: actions/upload-pages-artifact@v3
+        if: steps.due.outputs.run == 'true'
+        with:
+          path: site
+  deploy:
+    needs: update
+    if: needs.update.outputs.run == 'true'
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

@@ -1,0 +1,692 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Admin</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+:root { --ink: #1d1d1f; --ink2: #6e6e73; --line: #e5e5ea; --accent: #3a3a3c; --accent-rgb: 58, 58, 60; }
+html { background: #f4f4f7; }
+body { min-height: 100vh; color: var(--ink); font: 15px/1.4 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", Helvetica, Arial, sans-serif; -webkit-font-smoothing: antialiased; position: relative; overflow-x: hidden; }
+.glow { position: fixed; inset: -15%; background: var(--cover) center / cover no-repeat; filter: blur(90px) saturate(1.7); opacity: .35; transform: scale(1.15); pointer-events: none; z-index: 0; }
+[hidden] { display: none !important; }
+button, input, select, textarea { font: inherit; color: inherit; }
+input[type=range], input[type=checkbox] { accent-color: #3a3a3c; }
+
+/* password */
+#gate { position: relative; z-index: 1; min-height: 100vh; display: grid; place-items: center; }
+.gate-box { width: min(340px, 86vw); text-align: center; }
+.gate-box form { display: flex; gap: 8px; }
+.field, .gate-box input { flex: 1; min-width: 0; height: 38px; padding: 0 13px; border: 0; border-radius: 9px; background: rgba(0,0,0,.055); outline: none; }
+.field:focus, .gate-box input:focus { box-shadow: 0 0 0 3px rgba(var(--accent-rgb), .3); }
+.btn { font-size: 14px; font-weight: 500; height: 38px; padding: 0 16px; border: 0; border-radius: 9px; background: rgba(0,0,0,.055); cursor: pointer; transition: background .15s, color .15s; white-space: nowrap; }
+.btn:hover { background: rgba(var(--accent-rgb), .12); color: var(--accent); }
+.btn:focus { outline: none; } .btn:focus-visible { box-shadow: 0 0 0 3px rgba(var(--accent-rgb), .38); }
+.btn:disabled { opacity: .5; cursor: default; }
+.btn.primary { background: var(--accent); color: #fff; } .btn.primary:hover { background: var(--accent); color: #fff; opacity: .88; }
+.btn.small { height: 30px; padding: 0 12px; font-size: 13px; border-radius: 8px; }
+.btn.danger { color: #c0392b; }
+#err { margin-top: 12px; min-height: 1.2em; color: #c0392b; font-size: 13px; }
+
+/* page */
+main { position: relative; z-index: 1; width: min(1040px, 100%); transition: width .2s; margin: 0 auto; padding: clamp(20px, 4vh, 44px) 3vw 90px; }
+.top { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 0 6px 18px; flex-wrap: wrap; }
+.tabs { display: flex; gap: 4px; padding: 3px; border-radius: 11px; background: rgba(0,0,0,.055); }
+.tab { border: 0; background: none; height: 32px; padding: 0 15px; border-radius: 8px; font-size: 14px; font-weight: 500; color: var(--ink2); cursor: pointer; }
+.tab[aria-selected="true"] { background: #fff; color: var(--ink); box-shadow: 0 1px 3px rgba(0,0,0,.12); }
+.tools { display: flex; align-items: center; gap: 8px; }
+.sub { font-size: 13px; color: var(--ink2); letter-spacing: .02em; font-weight: 500; padding: 0 6px 14px; }
+
+.sheet { background: rgba(255,255,255,.88); border-radius: 18px; box-shadow: 0 0 0 .5px rgba(0,0,0,.06), 0 40px 100px -30px rgba(0,0,0,.3); margin-bottom: 22px; }
+@supports ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) { .sheet { background: rgba(255,255,255,.78); -webkit-backdrop-filter: blur(40px) saturate(1.6); backdrop-filter: blur(40px) saturate(1.6); } }
+.body { display: grid; grid-template-columns: minmax(0, 260px) minmax(0, 1fr); gap: clamp(24px, 4vw, 52px); padding: clamp(22px, 3.5vw, 44px); align-items: start; }
+.frame { position: relative; aspect-ratio: 1; border-radius: 10px; overflow: hidden; background: #fff; box-shadow: 0 0 0 .5px rgba(0,0,0,.1), 0 18px 40px -12px rgba(0,0,0,.35); }
+.frame img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.frame.none { display: grid; place-items: center; background: linear-gradient(145deg, #fafafb, #e9e9ee); color: #aeaeb2; font-size: 13px; }
+.frame .swap { position: absolute; inset: 0; display: grid; place-items: center; background: rgba(0,0,0,.45); color: #fff; font-size: 13px; font-weight: 500; opacity: 0; transition: opacity .15s; cursor: pointer; border: 0; width: 100%; }
+.frame:hover .swap, .frame .swap:focus-visible { opacity: 1; }
+h2 { font-size: 26px; line-height: 1.15; font-weight: 700; letter-spacing: -.02em; overflow-wrap: anywhere; }
+.artist { margin-top: 6px; font-size: 20px; line-height: 1.2; color: var(--accent); letter-spacing: -.01em; }
+.meta { margin-top: 6px; font-size: 13px; color: var(--ink2); letter-spacing: .03em; font-weight: 500; }
+.chips { list-style: none; display: flex; flex-wrap: wrap; gap: 8px; margin: 20px 0 6px; }
+.chip { display: inline-flex; align-items: center; height: 32px; padding: 0 14px; border-radius: 9px; background: rgba(0,0,0,.055); font-size: 14px; font-weight: 500; }
+.chip.status { background: rgba(var(--accent-rgb), .12); color: var(--accent); }
+.tracks { list-style: none; margin-top: 14px; counter-reset: t; }
+.tracks li { position: relative; display: grid; grid-template-columns: 40px minmax(0,1fr) auto; align-items: center; min-height: 46px; }
+.tracks li::before { counter-increment: t; content: counter(t); color: var(--ink2); font-size: 15px; text-align: center; font-variant-numeric: tabular-nums; }
+.tracks li::after { content: ""; position: absolute; left: 40px; right: 0; bottom: 0; height: 1px; background: var(--line); }
+.tracks li:last-child::after { display: none; }
+.tracks .e { font-size: 11px; font-weight: 600; color: var(--ink2); background: rgba(0,0,0,.07); border-radius: 3px; padding: 0 4px; margin-left: 6px; }
+.none-t { margin-top: 18px; font-size: 14px; color: var(--ink2); }
+dl { display: grid; grid-template-columns: max-content minmax(0,1fr); gap: 5px 18px; margin-top: 22px; padding-top: 18px; border-top: 1px solid var(--line); font-size: 13px; }
+dt { color: var(--ink2); } dd { overflow-wrap: anywhere; }
+.empty { text-align: center; padding: 70px 20px; color: var(--ink2); }
+
+/* releases grid */
+.bar { display: flex; gap: 10px; align-items: center; padding: 0 6px 18px; flex-wrap: wrap; }
+.bar .field { max-width: 280px; }
+.bar .grow { flex: 1; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 22px 18px; padding: 0 6px; }
+.tile { text-align: left; background: none; border: 0; cursor: pointer; }
+.tile .art { position: relative; aspect-ratio: 1; border-radius: 6px; overflow: hidden; background: #e9e9ee; box-shadow: 0 0 0 .5px rgba(0,0,0,.1), 0 10px 24px -10px rgba(0,0,0,.35); transition: transform .15s; }
+.tile:hover .art { transform: translateY(-2px); }
+.tile:focus-visible .art { box-shadow: 0 0 0 3px rgba(var(--accent-rgb), .5); }
+.tile img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.tile.off img { opacity: .35; filter: grayscale(1); }
+.tile .t { margin-top: 8px; font-size: 14px; font-weight: 600; letter-spacing: -.01em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tile .a { font-size: 13px; color: var(--ink2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tag { position: absolute; left: 6px; top: 6px; font-size: 11px; font-weight: 600; padding: 2px 7px; border-radius: 99px; background: rgba(255,255,255,.92); color: var(--ink); }
+.tag + .tag { top: 28px; }
+
+/* editor */
+.ov { position: fixed; inset: 0; z-index: 20; display: grid; place-items: start center; padding: 3vh 3vw; overflow-y: auto; background: rgba(244,244,247,.55); -webkit-backdrop-filter: blur(28px) saturate(1.4); backdrop-filter: blur(28px) saturate(1.4); }
+.ov .sheet { width: min(1040px, 100%); margin: 0; position: relative; background: rgba(255,255,255,.94); }
+.x { position: absolute; top: 16px; right: 16px; width: 30px; height: 30px; border: 0; border-radius: 50%; background: rgba(0,0,0,.07); color: var(--ink2); cursor: pointer; font-size: 16px; line-height: 1; }
+.x:hover { background: rgba(0,0,0,.12); color: var(--ink); }
+.ed { width: 100%; border: 0; background: transparent; outline: none; border-radius: 8px; padding: 2px 8px; margin-left: -8px; transition: background .12s, box-shadow .12s; }
+.ed:hover { background: rgba(0,0,0,.04); }
+.ed:focus { background: #fff; box-shadow: 0 0 0 2px rgba(var(--accent-rgb), .45); }
+.ed::placeholder { color: #aeaeb2; font-weight: 400; }
+.ed.t { font-size: 26px; font-weight: 700; letter-spacing: -.02em; line-height: 1.2; }
+.ed.a { font-size: 20px; color: var(--accent); letter-spacing: -.01em; margin-top: 4px; }
+.row { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 12px; align-items: center; }
+.row label:not(.switch) { font-size: 12px; color: var(--ink2); display: grid; gap: 3px; font-weight: 500; letter-spacing: .02em; }
+.row .ed { background: rgba(0,0,0,.045); width: auto; margin: 0; padding: 6px 10px; min-width: 120px; font-size: 14px; }
+h3 { font-size: 13px; letter-spacing: .04em; text-transform: uppercase; color: var(--ink2); font-weight: 600; margin: 26px 0 8px; display: flex; align-items: center; gap: 10px; }
+.tracks.edit li { grid-template-columns: 40px minmax(0,1fr) auto; }
+.tracks.edit .ed { font-size: 15px; padding: 7px 8px; }
+.tk { display: flex; gap: 2px; opacity: 0; transition: opacity .12s; }
+.tracks.edit li:hover .tk, .tracks.edit li:focus-within .tk { opacity: 1; }
+.ic { width: 26px; height: 26px; border: 0; border-radius: 6px; background: none; color: var(--ink2); cursor: pointer; font-size: 14px; }
+.ic:hover { background: rgba(0,0,0,.08); color: var(--ink); }
+.lk { display: inline-flex; align-items: center; gap: 2px; height: 34px; padding: 0 6px 0 15px; border-radius: 9px; background: rgba(0,0,0,.055); font-size: 14px; font-weight: 500; cursor: pointer; border: 0; }
+.lk:hover { background: rgba(var(--accent-rgb), .12); color: var(--accent); }
+.lk.auto { color: var(--ink2); font-style: italic; }
+.lk.add { padding: 0 15px; background: none; border: 1.5px dashed #c7c7cc; color: var(--ink2); }
+.lk.add:hover { border-color: var(--accent); color: var(--accent); background: none; }
+.pop { margin-top: 12px; padding: 14px; border-radius: 12px; background: #fff; box-shadow: 0 0 0 .5px rgba(0,0,0,.08), 0 10px 30px -10px rgba(0,0,0,.25); display: grid; gap: 8px; max-width: 520px; }
+.pop .field { flex: none; width: 100%; }
+.pop .acts { display: flex; gap: 8px; justify-content: flex-end; }
+.foot { display: flex; gap: 10px; align-items: center; margin-top: 30px; padding-top: 18px; border-top: 1px solid var(--line); flex-wrap: wrap; }
+.foot .grow { flex: 1; }
+.note { font-size: 13px; color: var(--ink2); }
+.row .switch { display: inline-flex; align-items: center; gap: 8px; color: var(--ink); }
+.switch { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; cursor: pointer; }
+
+/* settings */
+.card { padding: clamp(20px, 3vw, 34px); }
+.card h3:first-child { margin-top: 0; }
+.form { display: grid; grid-template-columns: 190px minmax(0,1fr); gap: 12px 18px; align-items: center; font-size: 14px; }
+.form label { color: var(--ink2); }
+.form > span { min-width: 0; }
+.form > span .field { min-width: 0; flex: 1; width: auto; }
+.form .field { width: 100%; flex: none; }
+.people { display: grid; gap: 8px; }
+.person { display: grid; grid-template-columns: minmax(120px, 1fr) minmax(140px, 1fr) auto; gap: 10px; align-items: center; }
+.person .n { font-weight: 600; }
+.person .w { font-size: 12px; color: var(--ink2); font-weight: 400; margin-left: 6px; }
+main.wide { width: min(1600px, 100%); }
+.pv-bar { display: flex; gap: 10px; align-items: center; padding: 0 6px 10px; flex-wrap: wrap; }
+.pv-bar .grow { flex: 1; }
+.pv-bar .btn { height: 34px; padding: 0 12px; }
+.pv-bar .seg button { padding: 0 10px; }
+.hint2 { font-size: 13px; color: var(--ink2); padding: 0 6px 12px; }
+#seg-act b { font-weight: 600; margin-left: 2px; }
+.seg { display: flex; gap: 3px; padding: 3px; border-radius: 10px; background: rgba(0,0,0,.055); }
+.seg button { border: 0; background: none; height: 28px; padding: 0 12px; border-radius: 7px; font-size: 13px; font-weight: 500; color: var(--ink2); cursor: pointer; }
+.seg button[aria-pressed="true"] { background: #fff; color: var(--ink); box-shadow: 0 1px 3px rgba(0,0,0,.12); }
+.pv-bar .hint { font-size: 13px; color: var(--ink2); margin-left: auto; }
+.pv-wrap { display: flex; justify-content: center; transition: margin-right .2s; }
+.pv-wrap.drawer { margin-right: 490px; }
+main.drawer-open .pv-bar, main.drawer-open .hint2 { margin-right: 490px; transition: margin-right .2s; }
+.pv-frame { width: 100%; height: calc(100vh - 175px); min-height: 420px; border: 0; border-radius: 14px; background: #fff; box-shadow: 0 0 0 .5px rgba(0,0,0,.1), 0 30px 80px -30px rgba(0,0,0,.35); transition: width .2s; }
+.pv-frame.phone { width: 390px; }
+#editor.side { background: transparent; -webkit-backdrop-filter: none; backdrop-filter: none; pointer-events: none; padding: 14px; place-items: start end; overflow: hidden; }
+#editor.side .sheet { pointer-events: auto; width: min(470px, 100%); max-height: calc(100vh - 28px); overflow-y: auto; background: rgba(255,255,255,.97); }
+#editor.side .body { grid-template-columns: 1fr; padding: 26px 22px; gap: 18px; }
+#editor.side .frame { width: 150px; }
+#editor.side .card { padding: 26px 22px; }
+#editor.side .form { grid-template-columns: 1fr; gap: 6px; }
+#editor.side .form label { margin-top: 8px; }
+.toast { position: fixed; left: 50%; bottom: 26px; transform: translateX(-50%); z-index: 40; background: #1d1d1f; color: #fff; padding: 11px 18px; border-radius: 12px; font-size: 14px; box-shadow: 0 10px 30px rgba(0,0,0,.3); max-width: min(520px, 90vw); }
+.toast.bad { background: #c0392b; }
+@media (max-width: 700px) {
+  .body { grid-template-columns: 1fr; padding: 24px 20px 26px; gap: 22px; }
+  .frame { width: min(64vw, 280px); margin: 0 auto; }
+  .form { grid-template-columns: 1fr; } .person { grid-template-columns: 1fr; }
+}
+
+/* ===== refinements ===== */
+#editor.side .rhead .frame { width: 112px; }
+#editor.side .upc .rhead .frame { width: 92px; }
+.pv-bar { gap: 8px; padding: 0 4px 12px; }
+.seg { padding: 3px; border-radius: 11px; }
+.seg button { height: 30px; padding: 0 12px; border-radius: 8px; transition: background .15s, color .15s; }
+.seg button:hover { color: var(--ink); }
+.pv-bar .btn { height: 36px; padding: 0 14px; border-radius: 11px; }
+.hint2 { padding: 0 6px 14px; }
+.pv-frame { border-radius: 16px; }
+
+#editor.side .sheet { width: 460px; max-width: 100%; border-radius: 18px; overflow-y: auto; scrollbar-width: thin; }
+#editor.side .card { padding: 18px 22px 24px; }
+.dh { position: sticky; top: 0; z-index: 3; display: flex; align-items: center; justify-content: space-between; padding: 14px 18px 14px 22px; font-size: 15px; font-weight: 600; letter-spacing: -.01em; background: rgba(255,255,255,.94); -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px); border-bottom: 1px solid var(--line); }
+.dh .x { position: static; }
+.card > .dh { margin: -18px -22px 22px; }
+.upc { padding: 18px; box-shadow: 0 0 0 .5px rgba(0,0,0,.08); background: #f7f7f9; margin-bottom: 14px; }
+.upc .rhead .frame { width: 96px; }
+.upc h2 { font-size: 20px; }
+.upc .artist { font-size: 16px; margin-top: 2px; }
+.upc .chips { margin: 10px 0 0; }
+.upc .chip { height: 28px; font-size: 13px; padding: 0 11px; }
+.upc .tracks { margin-top: 12px; }
+.upc dl { margin-top: 14px; padding-top: 14px; }
+#editor.side .card h3 { margin-top: 24px; }
+#editor.side .card h3:first-child { margin-top: 0; }
+.ebody { padding: 18px 22px 8px; }
+.rhead { display: flex; gap: 16px; align-items: flex-start; }
+.rhead .frame { width: 112px; flex: none; border-radius: 8px; }
+.rtitle { flex: 1; min-width: 0; }
+.rtitle .ed.t { font-size: 21px; padding: 4px 8px; }
+.rtitle .ed.a { font-size: 16px; margin-top: 0; padding: 3px 8px; }
+.cbtns { display: flex; gap: 6px; margin-top: 10px; }
+.trio { display: grid; grid-template-columns: 1fr 1.25fr 1fr; gap: 8px; margin-top: 16px; }
+.trio label { display: grid; gap: 4px; font-size: 12px; font-weight: 500; color: var(--ink2); letter-spacing: .02em; min-width: 0; }
+.trio .ed { background: rgba(0,0,0,.045); width: 100%; margin: 0; padding: 7px 9px; font-size: 14px; color: var(--ink); min-width: 0; }
+.ebody h3 { margin: 24px 0 8px; }
+.tracks.edit li { min-height: 42px; }
+.vrow { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr) auto; gap: 6px; margin-bottom: 6px; align-items: center; }
+.vrow .field { height: 34px; font-size: 13px; padding: 0 10px; min-width: 0; }
+.opts { border-radius: 12px; background: rgba(0,0,0,.035); }
+.opt { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 11px 14px; font-size: 14px; cursor: default; }
+.opt + .opt { border-top: 1px solid var(--line); }
+label.opt { cursor: pointer; }
+.optr { display: flex; align-items: center; gap: 10px; }
+.optr input[type=color] { width: 36px; height: 26px; border: 0; border-radius: 7px; background: none; padding: 0; cursor: pointer; }
+.efoot { position: sticky; bottom: 0; z-index: 3; display: flex; align-items: center; gap: 8px; padding: 14px 22px; margin-top: 18px; background: rgba(255,255,255,.94); -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px); border-top: 1px solid var(--line); }
+.efoot .grow { flex: 1; }
+
+/* artists: one tidy row each */
+.people { gap: 0; }
+.person, .person[style] { grid-template-columns: minmax(0, 1fr) minmax(120px, 160px) auto !important; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--line); align-items: center; }
+.person:last-child { border-bottom: 0; }
+.person .n { display: grid; font-size: 14px; }
+.person .w { margin: 1px 0 0; font-size: 12px; }
+.person .field { height: 32px; font-size: 13px; padding: 0 10px; }
+.person > span:nth-child(2) { display: contents; }
+.person.two { grid-template-columns: minmax(0,1fr) auto !important; }
+.btn.small { white-space: nowrap; }
+</style>
+</head>
+<body>
+<div class="glow" id="glow"></div>
+<div id="gate">
+  <div class="gate-box">
+    <form id="form" autocomplete="off">
+      <input id="pw" type="password" placeholder="Password" autofocus aria-label="Password">
+      <button class="btn" id="go" type="submit">Enter</button>
+    </form>
+    <p id="err" role="alert"></p>
+  </div>
+</div>
+<main id="app" class="wide" hidden>
+  <div class="pv-bar">
+    <div class="seg" id="seg-dev"><button data-dev="desktop" aria-pressed="true">Desktop</button><button data-dev="phone" aria-pressed="false">Phone</button></div>
+    <div class="seg" id="seg-view"><button data-v="c" aria-pressed="true">Carousel</button><button data-v="g" aria-pressed="false">Grid</button></div>
+    <span class="grow"></span>
+    <div class="seg" id="seg-act"><button data-act="add">+ Release</button><button data-act="artists">Artists</button><button data-act="upcoming">Delivered <b id="upn"></b></button><button data-act="more">More</button></div>
+    <button class="btn" id="refresh" type="button" title="Sync">Sync</button>
+    <button class="btn" id="lock" type="button">Lock</button>
+  </div>
+  <p class="hint2">Click a cover or a title to edit that release, or an artist name to edit the artist.</p>
+  <div id="view"></div>
+</main>
+<div id="editor" class="ov" hidden></div>
+<div id="toast" class="toast" hidden></div>
+<script>
+const $ = (id) => document.getElementById(id);
+const b64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const nice = (s) => String(s || '').replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase());
+const bare = (u) => String(u || '').replace(/^0+/, '');
+const keyOf = (r) => (r.upc && bare(r.upc) ? 'upc:' + bare(r.upc) : 'id:' + r.id);
+const STORES = { spotify: 'Spotify', apple: 'Apple Music', itunes: 'iTunes', amazon: 'Amazon Music', youtubeMusic: 'YouTube', tidal: 'Tidal', deezer: 'Deezer', bandcamp: 'Bandcamp', pandora: 'Pandora', iheart: 'iHeartRadio', soundcloud: 'SoundCloud', napster: 'Napster', audiomack: 'Audiomack', anghami: 'Anghami', trebel: 'Trebel', kkbox: 'KKBOX', nina: 'Nina' };
+const TYPES = { single: 'Single', ep: 'EP', album: 'Album', compile: 'Compilation' };
+const ytId = (v) => { const t = String(v || '').trim(); const m = t.match(/(?:youtu\.be\/|youtube(?:-nocookie)?\.com\/(?:watch\?(?:[^#]*&)?v=|embed\/|shorts\/|live\/))([\w-]{11})/) || t.match(/^([\w-]{11})$/); return m ? m[1] : ''; };
+const coverSrc = (c) => (!c ? '' : /^(https?:|data:|\/)/.test(c) ? (c.startsWith('/') ? '..' + c : c) : '../' + c);
+
+let pass = '';     // kept in memory only
+let up = { upcoming: [] }, raw = [], ov = {}, site = {}, arrange = null;
+
+/* ---------- loading ---------- */
+async function load(password) {
+  if (password) pass = password;
+  const res = await fetch('upcoming.json?_=' + Date.now(), { cache: 'no-store' });
+  if (!res.ok) throw new Error('missing');
+  const f = await res.json();
+  const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(pass), 'PBKDF2', false, ['deriveKey']);
+  const key = await crypto.subtle.deriveKey({ name: 'PBKDF2', salt: b64(f.salt), iterations: f.iter, hash: 'SHA-256' }, base, { name: 'AES-GCM', length: 256 }, false, ['decrypt']);
+  return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b64(f.iv) }, key, b64(f.data))));
+}
+async function loadSite() {
+  const get = async (p, d) => { try { const r = await fetch(p + '?_=' + Date.now(), { cache: 'no-store' }); return r.ok ? await r.json() : d; } catch { return d; } };
+  const [rel, o, s] = await Promise.all([get('../data/releases.json', { releases: [] }), get('../data/overrides.json', {}), get('../data/site.json', {})]);
+  raw = rel.releases || []; ov = { site: {}, artists: [], added: [], releases: {}, order: [], stopWatching: [], unhide: [], ...o }; site = s;
+}
+const allRaw = () => [...raw, ...(ov.added || [])];
+
+/* ---------- the effective release (automatic values + hand edits) ---------- */
+function effective(r) {
+  const o = ov.releases[keyOf(r)] || {};
+  const x = { ...r, links: { ...(r.links || {}) }, edited: Object.keys(o).length > 0, hidden: !!o.hidden };
+  for (const k of ['title', 'artist', 'type', 'date', 'genre', 'cover']) if (o[k]) x[k] = o[k];
+  if (Array.isArray(o.tracks)) x.tracks = o.tracks.map((t) => (typeof t === 'string' ? t : t.title));
+  for (const [k, v] of Object.entries(o.links || {})) { if (v) x.links[k] = v; else delete x.links[k]; }
+  x.customLinks = o.customLinks || [];
+  if (o.videos) x.videos = o.videos;
+  if (o.accent) x.accent = o.accent;
+  x.noPreviews = !!o.noPreviews;
+  return x;
+}
+
+/* ---------- saving: this computer's server, or GitHub ---------- */
+let ghMem = null;   // token unlocked from the repository with the admin password (memory only, gone when the page closes)
+const gh = () => { try { return JSON.parse(localStorage.getItem('fwb-github') || 'null') || ghMem; } catch { return ghMem; } };
+const MIN_PASS = 12;   // the stored token is only as safe as the password that encrypts it
+const encObj = async (obj, password) => {
+  const salt = crypto.getRandomValues(new Uint8Array(16)), iv = crypto.getRandomValues(new Uint8Array(12)), iter = 600000;
+  const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(password), 'PBKDF2', false, ['deriveKey']);
+  const key = await crypto.subtle.deriveKey({ name: 'PBKDF2', salt, iterations: iter, hash: 'SHA-256' }, base, { name: 'AES-GCM', length: 256 }, false, ['encrypt']);
+  const data = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, new TextEncoder().encode(JSON.stringify(obj))));
+  const b = (u) => btoa(String.fromCharCode(...u));
+  return { v: 1, iter, salt: b(salt), iv: b(iv), data: b(data) };
+};
+const decObj = async (f, password) => {
+  const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(password), 'PBKDF2', false, ['deriveKey']);
+  const key = await crypto.subtle.deriveKey({ name: 'PBKDF2', salt: b64(f.salt), iterations: f.iter, hash: 'SHA-256' }, base, { name: 'AES-GCM', length: 256 }, false, ['decrypt']);
+  return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b64(f.iv) }, key, b64(f.data))));
+};
+// the connection (repository, branch, token) is kept in the repository, encrypted with the admin password, so any device that knows the password can save
+async function loadCloudConnection(password) {
+  try {
+    const r = await fetch('gh.enc.json?_=' + Date.now(), { cache: 'no-store' });
+    if (!r.ok) return false;
+    const c = await decObj(await r.json(), password);
+    if (c?.token && c?.repo) { ghMem = c; return true; }
+  } catch {}
+  return false;
+}
+async function storeCloudConnection(conn, password) {
+  if (password.length < MIN_PASS) throw new Error(`Your admin password is too short to protect a saved token (needs ${MIN_PASS}+ characters). Ask for a longer one, then connect again.`);
+  const text = JSON.stringify(await encObj(conn, password));
+  await ghPut('site/admin/gh.enc.json', b64utf8(text), 'Admin: keep the connection for all devices', conn);
+}
+async function forgetCloudConnection() {
+  const c = gh(); if (!c) return;
+  const api = `https://api.github.com/repos/${c.repo}/contents/site/admin/gh.enc.json`, h = { Authorization: 'Bearer ' + c.token, Accept: 'application/vnd.github+json' };
+  const g = await fetch(`${api}?ref=${encodeURIComponent(c.branch || 'main')}`, { headers: h });
+  if (!g.ok) { if (g.status === 404) return; throw new Error('GitHub said ' + g.status); }
+  const d = await fetch(api, { method: 'DELETE', headers: h, body: JSON.stringify({ message: 'Admin: forget the connection on all devices', sha: (await g.json()).sha, branch: c.branch || 'main' }) });
+  if (!d.ok) throw new Error('Could not remove the saved connection: GitHub said ' + d.status);
+}
+function toast(msg, bad) { const t = $('toast'); t.textContent = msg; t.className = 'toast' + (bad ? ' bad' : ''); t.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => (t.hidden = true), bad ? 6000 : 3200); }
+const b64utf8 = (str) => btoa(unescape(encodeURIComponent(str)));
+async function ghPut(path, contentB64, message, conn) {
+  const c = conn || gh(); const api = `https://api.github.com/repos/${c.repo}/contents/${path}`;
+  const h = { Authorization: 'Bearer ' + c.token, Accept: 'application/vnd.github+json' };
+  const g = await fetch(`${api}?ref=${encodeURIComponent(c.branch || 'main')}`, { headers: h });
+  const sha = g.ok ? (await g.json()).sha : undefined;
+  const p = await fetch(api, { method: 'PUT', headers: h, body: JSON.stringify({ message, content: contentB64, branch: c.branch || 'main', sha }) });
+  if (!p.ok) throw new Error('GitHub said ' + p.status + ' ' + ((await p.json().catch(() => ({}))).message || ''));
+}
+async function persist(next, what) {
+  const text = JSON.stringify(next, null, 2) + '\n';
+  let local = false;
+  try { const r = await fetch('/api/save', { method: 'POST', body: text }); local = r.ok; if (!r.ok && r.status !== 404 && r.status !== 405 && r.status !== 501) throw new Error((await r.json().catch(() => ({}))).error || 'save failed'); } catch (e) { if (!(e instanceof TypeError)) throw e; }
+  if (local) { await loadSite(); toast(what + ' · the site is updated.'); return; }
+  if (gh()?.token && gh()?.repo) { await ghPut('data/overrides.json', b64utf8(text), 'Admin: ' + what); ov = next; toast(what + ' · saved to GitHub, the site updates in a minute or two.'); return; }
+  throw new Error('Saving needs this page opened from your computer (node scripts/serve.mjs) or GitHub connected under Site.');
+}
+async function uploadCover(file, name) {
+  const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = URL.createObjectURL(file); });
+  const sc = Math.min(1, 1200 / Math.max(img.width, img.height)), c = document.createElement('canvas');
+  c.width = Math.round(img.width * sc); c.height = Math.round(img.height * sc); c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+  const data = c.toDataURL('image/jpeg', .88);
+  try { const r = await fetch('/api/upload', { method: 'POST', body: JSON.stringify({ name, data }) }); if (r.ok) return (await r.json()).path; } catch {}
+  if (gh()?.token) { const file2 = `covers/${String(name).toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 40)}-${Date.now().toString(36)}.jpg`; await ghPut('site/' + file2, data.split(',')[1], 'Admin: cover ' + name); return file2; }
+  throw new Error('Uploading needs this page opened from your computer or GitHub connected. You can also paste an image link.');
+}
+
+/* ---------- Upcoming (delivered, not public yet) ---------- */
+function when(date) {
+  if (!date) return 'No date set';
+  const d = new Date(date + 'T12:00:00'), days = Math.round((d - new Date().setHours(12, 0, 0, 0)) / 864e5);
+  const label = d.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
+  return days > 1 ? `${label} · in ${days} days` : days === 1 ? `${label} · tomorrow` : days === 0 ? `${label} · today` : `${label} · ${-days} day${days === -1 ? '' : 's'} ago`;
+}
+function upCard(r, i) {
+  const title = r.version ? `${r.title} (${r.version})` : r.title;
+  const rows = [['Label', r.label], ['Genre', r.genre], ['UPC', r.upc], ['Catalog no.', r.catalogNumber], ['℗', r.pLine], ['©', r.cLine], ['Originally released', r.originalReleaseDate], ['Apple pre-order', r.applePreorderDate], ['Territories', r.territories || ''], ['Sent to', [...r.platforms, ...r.delivery].join(', ')], ['Last updated', (r.updatedAt || '').slice(0, 10)]]
+    .filter(([, v]) => v).map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('');
+  return `<article class="sheet upc" data-i="${i}">
+    <div class="rhead">${r.cover ? `<div class="frame"><img src="${r.cover}" alt=""></div>` : '<div class="frame none">No artwork</div>'}
+      <div class="rtitle"><h2>${esc(title)}</h2><p class="artist">${esc(r.artists.join(', ') || 'No artist yet')}</p>
+      <p class="meta">${esc([nice(r.type), when(r.releaseDate)].filter(Boolean).join(' · '))}</p>
+      <ul class="chips"><li class="chip status">Delivered</li>${r.upc ? '' : '<li class="chip">No UPC yet</li>'}</ul></div></div>
+    ${r.tracks.length ? `<ol class="tracks">${r.tracks.map((t) => `<li><span>${esc(t.title)}${t.version ? ` (${esc(t.version)})` : ''}${t.explicit ? '<span class="e">E</span>' : ''}</span></li>`).join('')}</ol>` : '<p class="none-t">No tracks added yet</p>'}
+    ${rows ? `<dl>${rows}</dl>` : ''}</article>`;
+}
+function accentOf(src) {
+  return new Promise((res) => {
+    const img = new Image();
+    img.onload = () => {
+      const c = document.createElement('canvas'); c.width = c.height = 40; const x = c.getContext('2d'); x.drawImage(img, 0, 0, 40, 40);
+      const px = x.getImageData(0, 0, 40, 40).data, bins = Array.from({ length: 12 }, () => ({ w: 0, r: 0, g: 0, b: 0 }));
+      for (let p = 0; p < px.length; p += 4) {
+        const r = px[p] / 255, g = px[p + 1] / 255, b = px[p + 2] / 255, mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2, d = mx - mn;
+        if (!d) continue;
+        const sat = d / (1 - Math.abs(2 * l - 1)); let h = mx === r ? ((g - b) / d + 6) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4;
+        const w = sat * (1 - Math.abs(2 * l - 1)); const k = bins[Math.floor(h * 2) % 12]; k.w += w; k.r += px[p] * w; k.g += px[p + 1] * w; k.b += px[p + 2] * w;
+      }
+      const best = bins.reduce((a, b) => (b.w > a.w ? b : a));
+      if (best.w < 1) return res(null);
+      let rgb = [best.r, best.g, best.b].map((v) => v / best.w);
+      const lum = (c) => { const f = c.map((v) => { v /= 255; return v <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; }); return .2126 * f[0] + .7152 * f[1] + .0722 * f[2]; };
+      for (let n = 0; n < 40 && 1.05 / (lum(rgb) + .05) < 4.6; n++) rgb = rgb.map((v) => v * .94);
+      res(rgb.map(Math.round));
+    };
+    img.onerror = () => res(null); img.src = src;
+  });
+}
+async function panelUpcoming() {
+  const live = new Set(raw.map((r) => bare(r.upc)).filter(Boolean));
+  const list = up.upcoming.filter((r) => !r.upc || !live.has(bare(r.upc)));
+  drawer(`<div class="sheet card"><h3>Delivered, going public soon</h3><p class="note" style="margin-bottom:12px">Synced ${esc((up.importedAt || up.updated || '').slice(0, 10))}. Each one goes onto the site as soon as a store has it.</p>${list.length ? list.map(upCard).join('') : '<p class="empty" style="padding:24px 0">Nothing delivered and waiting right now.</p>'}</div>`);
+  for (const [i, r] of list.entries()) {
+    const rgb = r.cover && await accentOf(r.cover), el = document.querySelector(`#editor .sheet[data-i="${i}"]`);
+    if (rgb && el) { el.style.setProperty('--accent', `rgb(${rgb})`); el.style.setProperty('--accent-rgb', rgb.join(', ')); }
+  }
+}
+
+/* ---------- Releases ---------- */
+function orderedReleases() {
+  const list = allRaw().map(effective).sort((a, b) => (b.date || '').localeCompare(a.date || '') || (a.title || '').localeCompare(b.title || ''));
+  if (!ov.order?.length) return list;
+  const pos = new Map(ov.order.map((k, i) => [k, i])), rank = (r) => (pos.has(keyOf(r)) ? pos.get(keyOf(r)) : -1);
+  return list.map((r, i) => ({ r, i })).sort((a, b) => rank(a.r) - rank(b.r) || a.i - b.i).map((e) => e.r);
+}
+let D = null;    // the release being edited: { src (raw), isNew, title, artist, type, date, genre, cover, tracks: [], links: {}, custom: [], hidden }
+function openEditor(key) {
+  const side = true;
+  const src = key ? allRaw().find((r) => keyOf(r) === key) : null;
+  const e = src ? effective(src) : { title: '', artist: '', type: 'single', date: new Date().toISOString().slice(0, 10), genre: '', cover: '', tracks: [], links: {}, customLinks: [], hidden: false };
+  D = { src, isNew: !src, title: e.title || '', artist: e.artist || '', type: (e.type || 'single').toLowerCase(), date: e.date || '', genre: e.genre || '', cover: e.cover || '', tracks: [...(e.tracks || [])], links: { ...e.links }, custom: (e.customLinks || []).map((l) => ({ ...l })), hidden: !!e.hidden, accent: e.accent || '', noPreviews: !!e.noPreviews, videos: (e.videos || []).map((v) => ({ title: v.title || '', url: v.url || (v.id ? 'https://youtu.be/' + v.id : '') })), pop: null };
+  $('editor').className = 'ov' + (side ? ' side' : ''); drawEditor(); $('editor').hidden = false; document.body.style.overflow = side ? '' : 'hidden'; pvDrawer(true);
+}
+function closeEditor() { $('editor').hidden = true; D = null; document.body.style.overflow = ''; pvDrawer(false); }
+function pvDrawer(on) { document.querySelector('.pv-wrap')?.classList.toggle('drawer', !!on); $('app').classList.toggle('drawer-open', !!on); }
+
+function linkChips() {
+  const chips = [];
+  for (const k of Object.keys(STORES).concat(Object.keys(D.links).filter((k) => !STORES[k]))) if (D.links[k]) chips.push(`<button class="lk" data-edit="${esc(k)}">${esc(STORES[k] || k)}<span class="ic" data-rm="${esc(k)}" title="Remove">×</span></button>`);
+  if (!D.links.spotify) chips.push(`<button class="lk auto" data-edit="spotify" title="Spotify has no direct link yet, so the site shows a Spotify search">Spotify (search)</button>`);
+  D.custom.forEach((l, i) => chips.push(`<button class="lk" data-editc="${i}">${esc(l.name)}<span class="ic" data-rmc="${i}" title="Remove">×</span></button>`));
+  chips.push('<button class="lk add" data-add="1">+ Add link</button>');
+  return chips.join('');
+}
+function popHtml() {
+  const p = D.pop; if (!p) return '';
+  const free = Object.keys(STORES).filter((k) => !D.links[k] || k === p.store);
+  const sel = p.kind === 'custom' ? 'custom' : p.store;
+  return `<div class="pop">
+    <select class="field" id="pstore">${free.map((k) => `<option value="${k}" ${sel === k ? 'selected' : ''}>${esc(STORES[k])}</option>`).join('')}<option value="custom" ${sel === 'custom' ? 'selected' : ''}>Other…</option></select>
+    <input class="field" id="pname" placeholder="Name (e.g. Beatport)" value="${esc(p.name || '')}" ${sel === 'custom' ? '' : 'hidden'}>
+    <input class="field" id="purl" placeholder="https://…" value="${esc(p.url || '')}">
+    <div class="acts"><button class="btn small" id="pcancel">Cancel</button><button class="btn small primary" id="pok">Done</button></div></div>`;
+}
+function drawEditor() {
+  const e = $('editor'), t = D.tracks;
+  const prevFocus = document.activeElement?.id;
+  e.innerHTML = `<div class="sheet" role="dialog" aria-modal="true"><div class="dh"><span>${D.isNew ? 'New release' : 'Edit release'}</span><button class="x" id="xclose" aria-label="Close">×</button></div>
+    <div class="ebody">
+      <div class="rhead">
+        <div class="frame ${D.cover ? '' : 'none'}">${D.cover ? `<img src="${esc(coverSrc(D.cover))}" alt="">` : 'No artwork'}</div>
+        <div class="rtitle">
+          <input class="ed t" id="etitle" placeholder="Title" value="${esc(D.title)}">
+          <input class="ed a" id="eartist" placeholder="Artist" value="${esc(D.artist)}">
+          <div class="cbtns"><button class="btn small" id="swapcover">Change cover</button><button class="btn small" id="cpaste">Paste link</button></div>
+        </div>
+      </div>
+      <input type="file" id="cfile" accept="image/*" hidden>
+      ${D.showUrl ? `<input class="field" id="curl" style="width:100%;margin-top:10px" placeholder="https://… image link" value="${esc(/^https?:/.test(D.cover) ? D.cover : '')}">` : ''}
+      <div class="trio">
+        <label>Type<select class="ed" id="etype">${Object.entries(TYPES).map(([k, v]) => `<option value="${k}" ${D.type === k ? 'selected' : ''}>${v}</option>`).join('')}</select></label>
+        <label>Release date<input class="ed" type="date" id="edate" value="${esc(D.date)}"></label>
+        <label>Genre<input class="ed" id="egenre" value="${esc(D.genre)}" placeholder="Optional"></label>
+      </div>
+      <h3>Tracks</h3>
+      ${t.length ? `<ol class="tracks edit">${t.map((x, i) => `<li><input class="ed" data-t="${i}" value="${esc(x)}"><span class="tk"><button class="ic" data-up="${i}" title="Move up">↑</button><button class="ic" data-dn="${i}" title="Move down">↓</button><button class="ic" data-del="${i}" title="Remove">×</button></span></li>`).join('')}</ol>` : '<p class="none-t" style="margin-top:0">No tracks listed.</p>'}
+      <div class="row"><button class="lk add" id="addtrack">+ Add track</button></div>
+      ${D.src && (D.src.previews || []).length && t.length !== (D.src.tracks || []).length ? '<p class="note" style="margin-top:8px">Changing the number of tracks removes the 30-second previews for this release.</p>' : ''}
+      <h3>Streaming links</h3>
+      <div class="row" style="margin-top:0">${linkChips()}</div>${popHtml()}
+      <h3>Music videos</h3>
+      <p class="note" style="margin:-2px 0 10px">YouTube videos for this song. They show in the “More by” section of this artist’s release pages.</p>
+      ${D.videos.map((v, i) => `<div class="vrow"><input class="field" data-vt="${i}" placeholder="Title (optional)" value="${esc(v.title)}"><input class="field" data-vu="${i}" placeholder="YouTube link" value="${esc(v.url)}"><button class="ic" data-vdel="${i}" title="Remove">×</button></div>`).join('')}
+      <div class="row"><button class="lk add" id="addvideo">+ Add music video</button></div>
+      <h3>Release page</h3>
+      <div class="opts">
+        <div class="opt"><span>Accent colour</span><span class="optr"><input type="color" id="eaccent" value="${esc(D.accent || '#3a3a3c')}"><button class="btn small" id="eaccentauto" ${D.accent ? '' : 'disabled'}>${D.accent ? 'Use the cover’s colour' : 'From the cover'}</button></span></div>
+        <label class="opt"><span>Play 30-second previews</span><input type="checkbox" id="epreview" ${D.noPreviews ? '' : 'checked'}></label>
+        <label class="opt"><span>Show on the site</span><input type="checkbox" id="eshow" ${D.hidden ? '' : 'checked'}></label>
+      </div>
+    </div>
+    <div class="efoot">
+      ${D.isNew ? '' : '<button class="btn small danger" id="ereset">Back to automatic</button>'}
+      ${D.isNew || !D.src.id?.startsWith('m-') ? '' : '<button class="btn small danger" id="edelete">Delete</button>'}
+      <span class="grow"></span><button class="btn primary" id="esave">Save</button>
+    </div></div>`;
+  const on = (id, ev, fn) => { const n = $(id); if (n) n.addEventListener(ev, fn); };
+  on('xclose', 'click', closeEditor);
+  on('etitle', 'input', (x) => (D.title = x.target.value)); on('eartist', 'input', (x) => (D.artist = x.target.value));
+  on('etype', 'change', (x) => (D.type = x.target.value)); on('edate', 'input', (x) => (D.date = x.target.value)); on('egenre', 'input', (x) => (D.genre = x.target.value));
+  on('eshow', 'change', (x) => (D.hidden = !x.target.checked));
+  on('cpaste', 'click', () => { D.showUrl = !D.showUrl; drawEditor(); if (D.showUrl) $('curl')?.focus(); });
+  on('eaccent', 'input', (x) => { D.accent = x.target.value; $('eaccentauto').disabled = false; });
+  on('eaccentauto', 'click', () => { D.accent = ''; drawEditor(); });
+  on('epreview', 'change', (x) => (D.noPreviews = !x.target.checked));
+  on('swapcover', 'click', () => $('cfile').click());
+  on('cfile', 'change', async (x) => { const f = x.target.files[0]; if (!f) return; try { toast('Uploading cover…'); D.cover = await uploadCover(f, D.title || 'cover'); drawEditor(); toast('Cover added. Press Save to keep it.'); } catch (err) { toast(err.message, true); } });
+  on('curl', 'change', (x) => { const v = x.target.value.trim(); if (v) { D.cover = v; D.showUrl = false; drawEditor(); } });
+  e.querySelectorAll('[data-t]').forEach((n) => n.addEventListener('input', () => (D.tracks[+n.dataset.t] = n.value)));
+  e.querySelectorAll('[data-up]').forEach((n) => (n.onclick = () => { const i = +n.dataset.up; if (i > 0) { [D.tracks[i - 1], D.tracks[i]] = [D.tracks[i], D.tracks[i - 1]]; drawEditor(); } }));
+  e.querySelectorAll('[data-dn]').forEach((n) => (n.onclick = () => { const i = +n.dataset.dn; if (i < D.tracks.length - 1) { [D.tracks[i + 1], D.tracks[i]] = [D.tracks[i], D.tracks[i + 1]]; drawEditor(); } }));
+  e.querySelectorAll('[data-del]').forEach((n) => (n.onclick = () => { D.tracks.splice(+n.dataset.del, 1); drawEditor(); }));
+  e.querySelectorAll('[data-vt]').forEach((n) => n.addEventListener('input', () => (D.videos[+n.dataset.vt].title = n.value)));
+  e.querySelectorAll('[data-vu]').forEach((n) => n.addEventListener('input', () => (D.videos[+n.dataset.vu].url = n.value)));
+  e.querySelectorAll('[data-vdel]').forEach((n) => (n.onclick = () => { D.videos.splice(+n.dataset.vdel, 1); drawEditor(); }));
+  on('addvideo', 'click', () => { D.videos.push({ title: '', url: '' }); drawEditor(); const all = e.querySelectorAll('[data-vu]'); all[all.length - 1]?.focus(); });
+  on('addtrack', 'click', () => { D.tracks.push(''); drawEditor(); const all = e.querySelectorAll('[data-t]'); all[all.length - 1]?.focus(); });
+  e.querySelectorAll('[data-rm]').forEach((n) => (n.onclick = (x) => { x.stopPropagation(); delete D.links[n.dataset.rm]; D.pop = null; drawEditor(); }));
+  e.querySelectorAll('[data-rmc]').forEach((n) => (n.onclick = (x) => { x.stopPropagation(); D.custom.splice(+n.dataset.rmc, 1); D.pop = null; drawEditor(); }));
+  e.querySelectorAll('[data-edit]').forEach((n) => (n.onclick = () => { const k = n.dataset.edit; D.pop = { kind: 'store', store: k, url: D.links[k] || '', orig: k }; drawEditor(); $('purl').focus(); }));
+  e.querySelectorAll('[data-editc]').forEach((n) => (n.onclick = () => { const i = +n.dataset.editc; D.pop = { kind: 'custom', idx: i, name: D.custom[i].name, url: D.custom[i].url }; drawEditor(); $('purl').focus(); }));
+  e.querySelectorAll('[data-add]').forEach((n) => (n.onclick = () => { const free = Object.keys(STORES).find((k) => !D.links[k]); D.pop = free ? { kind: 'store', store: free, url: '' } : { kind: 'custom', name: '', url: '' }; drawEditor(); $('purl').focus(); }));
+  on('pstore', 'change', (x) => { D.pop.url = $('purl').value; if (x.target.value === 'custom') { D.pop.kind = 'custom'; D.pop.name = $('pname').value; } else { D.pop.kind = 'store'; D.pop.store = x.target.value; } drawEditor(); });
+  on('pcancel', 'click', () => { D.pop = null; drawEditor(); });
+  on('pok', 'click', () => {
+    const p = D.pop, url = $('purl').value.trim();
+    if (!/^https?:\/\/\S+$/.test(url)) { toast('Paste a full link starting with https://', true); return; }
+    if (p.kind === 'custom') { const name = $('pname').value.trim(); if (!name) { toast('Give the link a name.', true); return; } const l = { name, url }; if (p.idx != null) D.custom[p.idx] = l; else D.custom.push(l); }
+    else { if (p.orig && p.orig !== p.store) delete D.links[p.orig]; D.links[p.store] = url; }
+    D.pop = null; drawEditor();
+  });
+  on('ereset', 'click', async () => { if (!confirm('Put this release back to what the automatic update found? Your edits to it are removed.')) return; const next = structuredClone(ov); delete next.releases[keyOf(D.src)]; await commit(next, 'Release reset'); });
+  on('edelete', 'click', async () => { if (!confirm('Delete this release you added by hand?')) return; const next = structuredClone(ov); next.added = next.added.filter((a) => a.id !== D.src.id); delete next.releases[keyOf(D.src)]; await commit(next, 'Release deleted'); });
+  on('esave', 'click', saveRelease);
+  if (prevFocus && $(prevFocus)) { const n = $(prevFocus); n.focus(); try { n.setSelectionRange(n.value.length, n.value.length); } catch {} }
+}
+async function commit(next, what) {
+  try { await persist(next, what); closeEditor(); render(); } catch (err) { toast(err.message, true); }
+}
+async function saveRelease() {
+  if (!D.title.trim()) { toast('Give the release a title.', true); return; }
+  const bad = D.videos.find((v) => v.url.trim() && !ytId(v.url));
+  if (bad) { toast('That is not a YouTube link: ' + bad.url, true); return; }
+  const videos = D.videos.filter((v) => ytId(v.url)).map((v) => ({ title: v.title.trim(), url: v.url.trim() }));
+  const next = structuredClone(ov);
+  const tracks = D.tracks.map((x) => x.trim()).filter(Boolean);
+  const links = Object.fromEntries(Object.entries(D.links).filter(([, v]) => v));
+  if (D.isNew || D.src.id?.startsWith('m-')) {
+    // a release added by hand: the whole record lives in "added"
+    const rec = { ...(D.src || {}), id: D.src?.id || 'm-' + Date.now().toString(36), title: D.title.trim(), artist: D.artist.trim(), artists: [D.artist.trim()], type: D.type, date: D.date, genre: D.genre.trim(), cover: D.cover, tracks, links, customLinks: D.custom, videos, ...(D.accent ? { accent: D.accent } : {}) };
+    if (D.noPreviews) next.releases['id:' + rec.id] = { ...(next.releases['id:' + rec.id] || {}), noPreviews: true };
+    next.added = (next.added || []).filter((a) => a.id !== rec.id).concat(rec);
+    const k = 'id:' + rec.id; const keep = { ...(next.releases[k] || {}) }; if (D.hidden) keep.hidden = true; else delete keep.hidden; if (!D.noPreviews) delete keep.noPreviews; if (Object.keys(keep).length) next.releases[k] = keep; else delete next.releases[k];
+    return commit(next, 'Release saved');
+  }
+  const s = D.src, o = {};
+  const diff = (k, v) => { if ((v || '') !== (s[k] || '')) o[k] = v; };
+  diff('title', D.title.trim()); diff('artist', D.artist.trim()); diff('type', D.type); diff('date', D.date); diff('genre', D.genre.trim()); diff('cover', D.cover);
+  if (JSON.stringify(tracks) !== JSON.stringify(s.tracks || [])) o.tracks = tracks;
+  const lo = {};
+  for (const k of new Set([...Object.keys(s.links || {}), ...Object.keys(links)])) if ((s.links || {})[k] !== links[k]) lo[k] = links[k] || null;
+  if (Object.keys(lo).length) o.links = lo;
+  if (D.custom.length) o.customLinks = D.custom;
+  if (videos.length) o.videos = videos;
+  if (D.hidden) o.hidden = true;
+  if (D.accent) o.accent = D.accent;
+  if (D.noPreviews) o.noPreviews = true;
+  if (Object.keys(o).length) next.releases[keyOf(s)] = o; else delete next.releases[keyOf(s)];
+  await commit(next, 'Release saved');
+}
+
+function viewEdit() {
+  $('view').innerHTML = '<div class="pv-wrap"><iframe class="pv-frame" id="pv" title="Your site"></iframe></div>';
+  const f = $('pv'); f.src = '../?edit=1&_=' + Date.now();
+  if (document.querySelector('[data-dev=phone][aria-pressed=true]')) f.classList.add('phone');
+  document.querySelectorAll('[data-v]').forEach((x) => x.setAttribute('aria-pressed', String(x.dataset.v === 'c')));
+  f.onload = () => {
+    const doc = f.contentDocument, win = f.contentWindow; if (!doc || !win) return;
+    const st = doc.createElement('style');
+    st.textContent = `.ring li a, .grid li a, .info, .g-artist, .i-artist { cursor: pointer !important; }
+      .ring li:hover .ring-crop, .grid li:hover .g-cover { outline: 2px dashed #0a84ff; outline-offset: 4px; }
+      .info:hover, .g-artist:hover, .i-artist:hover { outline: 2px dashed #0a84ff; outline-offset: 4px; border-radius: 4px; }`;
+    doc.head.append(st);
+    const data = () => JSON.parse(doc.getElementById('releases-data').textContent);
+    win.__adminEdit = (i) => { try { openEditor(data()[i].key); return true; } catch { return false; } };
+    const on = (sel, fn) => doc.querySelectorAll(sel).forEach((n) => n.addEventListener('click', fn, true));
+    // artist names
+    on('.g-artist, .i-artist', (e) => { const n = e.currentTarget.textContent.trim(); if (!n) return; e.preventDefault(); e.stopPropagation(); openArtist(n.split(/,\s*/)[0]); });
+  };
+}
+
+
+const watchedSet = () => new Set((site.artists || []).map((n) => n.toLowerCase()));
+const stoppedSet = () => new Set((ov.stopWatching || []).map((n) => n.toLowerCase()));
+const handlesNow = () => ({ ...(site.instagram || {}), ...(ov.site?.instagram || {}) });
+async function changeOv(fn, what, after) { const next = structuredClone(ov); fn(next); try { await persist(next, what); render(); if (after) after(); } catch (e) { toast(e.message, true); } }
+const stopFn = (n) => (o) => { o.artists = (o.artists || []).filter((x) => x.toLowerCase() !== n.toLowerCase()); o.stopWatching = [...new Set([...(o.stopWatching || []), n])]; };
+const watchFn = (n) => (o) => { o.stopWatching = (o.stopWatching || []).filter((x) => x.toLowerCase() !== n.toLowerCase()); if (!(site.artists || []).some((x) => x.toLowerCase() === n.toLowerCase())) o.artists = [...new Set([...(o.artists || []), n])]; };
+
+function openArtist(name) {
+  const k = name.toLowerCase(), handle = handlesNow()[k] || '', stopped = stoppedSet().has(k), watched = watchedSet().has(k);
+  drawer(`<div class="sheet card"><h3>Artist</h3><div class="form"><label>Name</label><b style="font-size:18px">${esc(name)}</b>
+    <label>Instagram handle</label><input class="field" id="a-ig" placeholder="handle" value="${esc(handle)}">
+    <label>New releases</label><span style="display:flex;gap:10px;align-items:center"><span class="note">${stopped ? 'Not watching' : watched ? 'Watching' : 'Not on the watch list'}</span>${stopped || !watched ? '<button class="btn small" id="a-watch">Watch for new releases</button>' : '<button class="btn small danger" id="a-stop">Stop watching</button>'}</span></div>
+    <p class="note" style="margin-top:10px">Stopping keeps their existing releases on the site but looks for nothing new from them.</p>
+    <div class="foot"><button class="btn" id="a-all">All artists…</button><span class="grow"></span><button class="btn" id="a-cancel">Cancel</button><button class="btn primary" id="a-save">Save</button></div></div>`);
+  $('a-cancel').onclick = closeEditor; $('a-all').onclick = panelArtists;
+  if ($('a-stop')) $('a-stop').onclick = () => changeOv(stopFn(name), 'Stopped watching ' + name, () => openArtist(name));
+  if ($('a-watch')) $('a-watch').onclick = () => changeOv(watchFn(name), 'Watching ' + name, () => openArtist(name));
+  $('a-save').onclick = () => changeOv((o) => { o.site = o.site || {}; o.site.instagram = { ...(o.site.instagram || {}) }; const v = $('a-ig').value.trim().replace(/^@/, ''); if (v) o.site.instagram[k] = v; else delete o.site.instagram[k]; }, name + ' saved', closeEditor);
+}
+function panelArtists() {
+  const names = new Map();
+  const add = (n, w) => { if (!n) return; const k = n.toLowerCase(); names.set(k, { name: names.get(k)?.name || n }); };
+  (site.artists || []).forEach((n) => add(n)); allRaw().forEach((r) => (r.artists?.length ? r.artists : [r.artist]).forEach((n) => add(n))); (ov.stopWatching || []).forEach((n) => add(n));
+  const handles = handlesNow(), stopped = stoppedSet(), watched = watchedSet();
+  drawer(`<div class="sheet card"><h3>Artists</h3><p class="note" style="margin-bottom:14px">"Watching" artists are checked daily for new releases. After you stop watching one, their existing releases stay but nothing new from them is picked up.</p>
+    <div class="people">${[...names.entries()].sort((a, b) => a[1].name.localeCompare(b[1].name)).map(([k, v]) => `<div class="person" style="grid-template-columns:1fr"><span class="n">${esc(v.name)}<span class="w">${stopped.has(k) ? 'Not watching' : watched.has(k) ? 'Watching' : ''}</span></span><span style="display:flex;gap:8px"><input class="field" data-ig="${esc(k)}" placeholder="Instagram handle" value="${esc(handles[k] || '')}">${stopped.has(k) ? `<button class="btn small" data-watch="${esc(v.name)}">Watch again</button>` : watched.has(k) ? `<button class="btn small danger" data-unwatch="${esc(v.name)}">Stop</button>` : `<button class="btn small" data-watch="${esc(v.name)}">Watch</button>`}</span></div>`).join('')}</div>
+    <h3>Watch another artist</h3><div style="display:flex;gap:8px"><input class="field" id="newartist" placeholder="Name, as on Spotify / Apple Music"><button class="btn primary" id="addartist">Add</button></div>
+    <div class="foot"><span class="grow note">Handles save with the button; watching changes save right away.</span><button class="btn primary" id="saveartists">Save</button></div></div>`);
+  $('addartist').onclick = () => { const n = $('newartist').value.trim(); if (n) changeOv((o) => { o.artists = [...new Set([...(o.artists || []), n])]; o.stopWatching = (o.stopWatching || []).filter((x) => x.toLowerCase() !== n.toLowerCase()); }, 'Artist added', panelArtists); };
+  document.querySelectorAll('[data-unwatch]').forEach((b) => (b.onclick = () => changeOv(stopFn(b.dataset.unwatch), 'Stopped watching ' + b.dataset.unwatch, panelArtists)));
+  document.querySelectorAll('[data-watch]').forEach((b) => (b.onclick = () => changeOv(watchFn(b.dataset.watch), 'Watching ' + b.dataset.watch, panelArtists)));
+  $('saveartists').onclick = () => changeOv((o) => { o.site = o.site || {}; o.site.instagram = {}; document.querySelectorAll('[data-ig]').forEach((i) => { const v = i.value.trim().replace(/^@/, ''); if (v && v !== (site.instagram || {})[i.dataset.ig]) o.site.instagram[i.dataset.ig] = v; }); }, 'Artists saved', closeEditor);
+}
+function panelMore() {
+  const hidden = allRaw().map(effective).filter((r) => r.hidden), c = gh() || {};
+  drawer(`<div class="sheet card"><h3>Hidden releases</h3>${hidden.length || (site.configHidden || []).length ? `<div class="people">${hidden.map((r) => `<div class="person two"><span class="n">${esc(r.title)}<span class="w">${esc(r.artist)}</span></span><button class="btn small" data-unhide="${esc(keyOf(r))}">Show again</button></div>`).join('')}${(site.configHidden || []).map((r) => `<div class="person two"><span class="n">${esc(r.title)}<span class="w">${esc(r.artist)} · hidden in the site setup</span></span><button class="btn small" data-unhide-config="${esc(r.entry)}">Show again</button></div>`).join('')}</div>` : '<p class="note">Nothing hidden. Hide a release from its editor.</p>'}
+    <h3>Saving from anywhere</h3><p class="note" style="margin-bottom:12px">${c.token ? 'Connected: Save works on this device.' : 'Not connected yet.'} Connect GitHub once with a fine-grained token for this repository (“Contents: read and write”). With “Remember on all my devices” on, the token is kept in the repository, encrypted with your admin password, so you only need the password on a phone, a library computer or anywhere else.</p><div class="form">
+      <label>Repository</label><input class="field" id="g-repo" placeholder="josiahmikel/fwb27" value="${esc(c.repo || 'josiahmikel/fwb27')}">
+      <label>Branch</label><input class="field" id="g-branch" placeholder="main" value="${esc(c.branch || '')}">
+      <label>Token</label><input class="field" id="g-token" type="password" placeholder="github_pat_…" value="${esc(c.token || '')}">
+      <label>Everywhere</label><label class="switch"><input type="checkbox" id="g-cloud" checked> Remember on all my devices</label></div>
+    <div class="foot"><span class="grow note">${ghMem && !localStorage.getItem('fwb-github') ? 'Unlocked with your password.' : ''}</span><button class="btn" id="gforget">Disconnect</button><button class="btn primary" id="gsave">Connect</button></div></div></div>`);
+  document.querySelectorAll('[data-unhide]').forEach((b) => (b.onclick = () => changeOv((o) => { const x = o.releases[b.dataset.unhide]; if (x) { delete x.hidden; if (!Object.keys(x).length) delete o.releases[b.dataset.unhide]; } }, 'Release shown again', panelMore)));
+  document.querySelectorAll('[data-unhide-config]').forEach((b) => (b.onclick = () => changeOv((o) => { o.unhide = [...new Set([...(o.unhide || []), b.dataset.unhideConfig])]; }, 'Release shown again', panelMore)));
+  $('gsave').onclick = async () => {
+    const repo = $('g-repo').value.trim(), token = $('g-token').value.trim(), branch = $('g-branch').value.trim() || 'main';
+    if (!/^[\w.-]+\/[\w.-]+$/.test(repo) || !token) { toast('Enter the repository as name/repo and a token.', true); return; }
+    const conn = { repo, branch, token };
+    try {
+      const t = await fetch(`https://api.github.com/repos/${repo}`, { headers: { Authorization: 'Bearer ' + token, Accept: 'application/vnd.github+json' } });
+      if (!t.ok) throw new Error('GitHub did not accept that token for ' + repo + ' (' + t.status + ').');
+      localStorage.setItem('fwb-github', JSON.stringify(conn));
+      if ($('g-cloud').checked) { await storeCloudConnection(conn, pass); toast('Connected. Saved for all your devices.'); } else toast('Connected on this device.');
+    } catch (e) { toast(e.message, true); }
+    panelMore();
+  };
+  $('gforget').onclick = async () => {
+    try { if (!confirm('Disconnect? This also removes the saved connection for your other devices. (Revoke the token on GitHub too if you will not use it again.)')) return; await forgetCloudConnection(); } catch (e) { toast(e.message, true); return; }
+    localStorage.removeItem('fwb-github'); ghMem = null; toast('Disconnected.'); panelMore();
+  };
+}
+
+/* ---------- shell ---------- */
+function drawer(html) {
+  const e = $('editor'); D = null; e.className = 'ov side'; e.innerHTML = html;
+  const sh = e.querySelector('.sheet'), h = sh.querySelector('h3'), title = h ? h.textContent : '';
+  if (h) h.remove();
+  sh.insertAdjacentHTML('afterbegin', `<div class="dh"><span>${esc(title)}</span><button class="x" id="xclose" aria-label="Close">×</button></div>`);
+  $('xclose').onclick = closeEditor;
+  e.hidden = false; pvDrawer(true);
+}
+function render() { viewEdit(); $('upn').textContent = up.upcoming.filter((r) => !r.upc || !new Set(raw.map((x) => bare(x.upc)).filter(Boolean)).has(bare(r.upc))).length || ''; }
+async function start(d) { up = d; await loadSite(); render(); }
+function wireBar() {
+  document.querySelectorAll('[data-dev]').forEach((b) => (b.onclick = () => { $('pv')?.classList.toggle('phone', b.dataset.dev === 'phone'); document.querySelectorAll('[data-dev]').forEach((x) => x.setAttribute('aria-pressed', String(x === b))); }));
+  document.querySelectorAll('[data-v]').forEach((b) => (b.onclick = () => { const f = $('pv'), d = f?.contentDocument, w = f?.contentWindow; if (!d) return; d.dispatchEvent(new w.KeyboardEvent('keydown', { key: b.dataset.v === 'g' ? 'ArrowDown' : 'Escape', bubbles: true })); document.querySelectorAll('[data-v]').forEach((x) => x.setAttribute('aria-pressed', String(x === b))); }));
+  document.querySelectorAll('[data-act]').forEach((b) => (b.onclick = () => { const a = b.dataset.act; if (a === 'add') openEditor(null); else if (a === 'artists') panelArtists(); else if (a === 'upcoming') panelUpcoming(); else panelMore(); }));
+}
+wireBar();
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('editor').hidden) closeEditor(); });
+$('editor').addEventListener('mousedown', (e) => { if (e.target === $('editor') && !$('editor').classList.contains('side')) closeEditor(); });
+
+$('form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const pw = $('pw').value; if (!pw) return;
+  $('go').disabled = true; $('err').textContent = '';
+  try { const d = await load(pw); $('gate').hidden = true; $('app').hidden = false; await loadCloudConnection(pw); await start(d); }
+  catch (x) { $('err').textContent = x.message === 'missing' ? 'Nothing has been published here yet.' : 'Wrong password.'; $('go').disabled = false; $('pw').select(); }
+});
+$('refresh').onclick = async () => {
+  const b = $('refresh'); b.disabled = true; b.textContent = 'Syncing…';
+  try {
+    const r = await fetch('/api/sync', { method: 'POST' });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(j.error || 'no-server');
+    toast('Synced.');
+  } catch (x) {
+    const hosted = x.message === 'no-server' || x instanceof TypeError || /^HTTP|Unexpected|Not Found|Method/.test(x.message);
+    toast(hosted ? 'Sync only works when this page is opened from your computer (node scripts/serve.mjs).' : 'Sync failed: ' + x.message, true);
+  }
+  try { await start(await load('')); } catch {}
+  b.disabled = false; b.textContent = 'Sync';
+};
+$('lock').onclick = () => location.reload();
+</script>
+</body>
+</html>

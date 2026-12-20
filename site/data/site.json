@@ -1,0 +1,40 @@
+{
+  "siteTitle": "Friends With Bears Records",
+  "siteUrl": "https://josiahmikel.github.io/fwb27",
+  "footerName": "Friends With Bears Records",
+  "instagramUrl": "https://www.instagram.com/friendswbears/",
+  "contactEmail": "hi@friendswithbears.com",
+  "slots": 10,
+  "spin": 0.025,
+  "instagram": {
+    "creaturethief": "creaturethief",
+    "april fridae": "aprilfridae",
+    "zaiyo": "zaibbruhh",
+    "zayok": "zayoklove",
+    "pestworldwide": "pestworlwide",
+    "stargirl mare": "stargirl.mare1",
+    "stargirl ✰ mare": "stargirl.mare1",
+    "plugp": "p.avl_"
+  },
+  "artists": [
+    "zayok",
+    "creaturethief",
+    "pestworldwide",
+    "zaiyo",
+    "April Fridae",
+    "eliesriot",
+    "Aster Sterling",
+    "Stargirl Mare",
+    "stargirl ✰ mare",
+    "plugp"
+  ],
+  "hide": 12,
+  "stopWatching": [],
+  "description": "",
+  "shareImage": "",
+  "favicon": "",
+  "gridCols": 0,
+  "coverScale": 1,
+  "showFooter": true,
+  "configHidden": []
+}

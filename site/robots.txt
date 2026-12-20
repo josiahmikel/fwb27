@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://josiahmikel.github.io/fwb27/sitemap.xml
