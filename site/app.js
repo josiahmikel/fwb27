@@ -792,8 +792,8 @@ function fillHL(i) {
       }
       moreTitle.textContent = `More by ${d.artist}`;
       const renderMore = () => {
-        const limit = innerWidth <= 760 ? 3 : 2;
-        const shown = expanded ? others : others.slice(0, limit);
+        const limit = 2;   // videos and releases share the same two-at-a-time limit
+        const shown = others;
         const videoTiles = vids.map((v) => {
           const li = document.createElement('li'), btn = document.createElement('button');
           btn.type = 'button'; btn.addEventListener('click', () => openVideo(v.id, v.title || v.song));
@@ -806,7 +806,7 @@ function fillHL(i) {
           btn.append(cov, name, kind); li.append(btn); return li;
         });
         const ownVideos = videoTiles.filter((_, k) => vids[k].own), otherVideos = videoTiles.filter((_, k) => !vids[k].own);   // this song's own video first, then the music, then the other videos
-        moreList.replaceChildren(...ownVideos, ...shown.map(({ item, idx }) => {
+        const tiles = [...ownVideos, ...shown.map(({ item, idx }) => {
           const li = document.createElement('li');
           li.dataset.artist = item.artist || '';
           const btn = document.createElement('button');
@@ -829,8 +829,9 @@ function fillHL(i) {
           li.append(btn);
           bindAprilSpin(li);
           return li;
-        }), ...otherVideos);
-        toggle.hidden = others.length <= limit;
+        }), ...otherVideos];
+        moreList.replaceChildren(...(expanded ? tiles : tiles.slice(0, limit)));
+        toggle.hidden = tiles.length <= limit;
         toggle.textContent = expanded ? 'Show less' : 'Show more';
       };
       toggle.onclick = () => { expanded = !expanded; renderMore(); };
