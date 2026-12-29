@@ -134,7 +134,8 @@
     "198081358926": "https://music.apple.com/us/album/valentine-single/1731253926",
     "197994450581": "https://music.apple.com/us/album/the-sun-will-come-up-again-single/1703237106",
     "197851773259": "https://music.apple.com/us/album/sharpshooter-35-mm-single/1689199664",
-    "198674771828": "https://music.apple.com/us/album/dolly-dahlia-single/1751755076"
+    "198674771828": "https://music.apple.com/us/album/dolly-dahlia-single/1751755076",
+    "675642866156": "https://music.apple.com/us/album/pickup-single/6845347979"
   },
   "spotify": {},
   "artistIds": {
@@ -604,7 +605,7 @@
   },
   "smart": {
     "https://too.fm/pickup": {
-      "at": 1797791450257,
+      "at": 1798587673104,
       "title": "pickup",
       "artists": [
         "creaturethief"

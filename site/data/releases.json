@@ -1,9 +1,9 @@
 {
   "label": "Friends With Bears Records",
-  "updated": "2026-12-20T18:04:15.861Z",
+  "updated": "2026-12-29T23:41:00.062Z",
   "releases": [
     {
-      "id": "am6845347979",
+      "id": "dz1177131091",
       "title": "pickup",
       "artist": "creaturethief",
       "artists": [
@@ -11,10 +11,14 @@
       ],
       "type": "single",
       "date": "2026-12-11",
-      "upc": "0675642866156",
-      "cover": "https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/93/f6/c0/93f6c044-24d7-aa5f-3f74-21c8efac281b/1797363.jpg/1000x1000bb.jpg",
+      "upc": "675642866156",
+      "label": "Friends With Bears Records",
+      "cover": "https://cdn-images.dzcdn.net/images/cover/8e5cebb3cf706192b22510c3e54e1690/1000x1000-000000-80-0-0.jpg",
+      "tracks": [
+        "pickup"
+      ],
       "links": {
-        "apple": "https://geo.music.apple.com/us/album/pickup-single/6845347979?app=music&ls=1",
+        "apple": "https://music.apple.com/us/album/pickup-single/6845347979",
         "spotify": "https://open.spotify.com/album/0SHdprhuBFXGwLSjECH8D6",
         "amazon": "https://music.amazon.com/albums/B0HTWXMSCN?ref=dm_ff_amazonmusic_3p",
         "itunes": "https://geo.music.apple.com/us/album/pickup-single/6845347979?app=itunes&ls=1",
@@ -22,15 +26,16 @@
         "tidal": "http://www.tidal.com/album/585222179",
         "iheart": "https://www.iheart.com/artist/48929426/albums/453133394/",
         "youtubeMusic": "https://music.youtube.com/playlist?list=OLAK5uy_nBdDf22cDHZLPA45OU0JNzLxfbOtQAMG8",
-        "kkbox": "https://www.kkbox.com/tw/tc/album/L-JloG11KwYNr221OH"
+        "kkbox": "https://www.kkbox.com/tw/tc/album/L-JloG11KwYNr221OH",
+        "deezer": "https://www.deezer.com/album/1177131091"
       },
-      "firstSeen": "2026-12-11T05:06:36.856Z",
-      "source": "catalog",
-      "tracks": [
-        "pickup"
-      ],
+      "firstSeen": "2026-12-29T23:41:00.062Z",
+      "source": "deezer",
       "previews": [
         "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/ba/44/a4/ba44a488-e063-d8f4-c39b-1780a66dba20/mzaf_9407436647870194867.plus.aac.p.m4a"
+      ],
+      "durations": [
+        130909
       ],
       "smartLink": "https://too.fm/pickup",
       "platforms": [
@@ -44,50 +49,7 @@
         "youtubemusic",
         "kkbox",
         "youtube"
-      ],
-      "durations": [
-        130909
-      ],
-      "label": "Friends With Bears Records",
-      "genre": "Electronic",
-      "cLine": "2026 Friends With Bears Records",
-      "trackDetails": [
-        {
-          "title": "pickup",
-          "explicit": false,
-          "writers": [
-            {
-              "name": "Josiah Bowles",
-              "role": [
-                "lyricist",
-                "instrumentalist"
-              ]
-            }
-          ],
-          "credits": [
-            {
-              "name": "creaturethief",
-              "role": [
-                "Producer"
-              ]
-            },
-            {
-              "name": "April Fridae",
-              "role": [
-                "Producer"
-              ]
-            },
-            {
-              "name": "Sylas Aucella",
-              "role": [
-                "Mixing Engineer",
-                "Mastering Engineer"
-              ]
-            }
-          ]
-        }
-      ],
-      "storeLive": false
+      ]
     },
     {
       "id": "dz1148046711",
