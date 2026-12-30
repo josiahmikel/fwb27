@@ -109,7 +109,7 @@ export async function panel(ctx) {
       .ig .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 18px 12px; }
       .ig .tile { display: flex; flex-direction: column; gap: 2px; min-width: 0; text-align: left; border: 0; background: none; padding: 6px; border-radius: 12px; cursor: pointer; }
       .ig .tile[aria-pressed="true"] { background: #fff; box-shadow: 0 0 0 2px var(--accent); }
-      .ig img, .ig .none { width: 100%; aspect-ratio: 1; object-fit: cover; background: rgba(0,0,0,.055); display: grid; place-items: center; }
+      .ig img, .ig .none { width: 100%; height: auto; aspect-ratio: 1; object-fit: cover; background: rgba(0,0,0,.055); display: grid; place-items: center; }
       .ig .tile img, .ig .tile .none { border-radius: 8px; margin-bottom: 4px; }
       .ig .badge { font-size: 12px; color: var(--ink2); } .ig .badge.attention { color: #c0392b; }
       .ig .side { position: sticky; top: 12px; max-height: calc(100vh - 24px); overflow-y: auto; }
