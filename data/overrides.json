@@ -91,5 +91,11 @@
   "stopWatching": [
     "eliesriot"
   ],
-  "unhide": []
+  "unhide": [],
+  "autopost": {
+    "releases": {},
+    "enabled": false,
+    "defaultTime": "10:00",
+    "caption": "{artist}'s {title} out now"
+  }
 }
