@@ -2,8 +2,11 @@
   "seededAt": null,
   "posts": {
     "upc:610405187062": {
-      "status": "queued",
-      "at": "2026-12-30T23:51:04.368Z"
+      "status": "posting",
+      "attempts": 0,
+      "sig": "91d98e62",
+      "at": "2026-12-30T23:51:04.368Z",
+      "used": "2026-12-30T23:50:51.000Z"
     }
   }
 }
