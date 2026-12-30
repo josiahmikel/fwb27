@@ -75,7 +75,13 @@
         "anghami": "https://play.anghami.com/album/1107181888?refer=featurefm&ffm=FFM_2d5f0ca070a243b58b245d4acf7a5ab3",
         "iheart": "https://www.iheart.com/artist/creaturethief-48929426/songs/money-15-456580736/",
         "kkbox": "https://www.kkbox.com/tw/tc/album/-qUuizrkB5ro8Wg10f"
-      }
+      },
+      "videos": [
+        {
+          "title": "money 15",
+          "url": "https://youtu.be/-3CsKMtWDWw"
+        }
+      ]
     }
   },
   "order": [],
