@@ -1,0 +1,118 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+import { runJob } from '../scripts/instagram-post.mjs';
+import { laToUtc } from '../site/admin/ig-rules.mjs';
+
+const NOW = laToUtc('2027-01-08', '10:00');
+const REL = { id: 'a1', title: 'Secret Song', artist: 'Hidden Artist', date: '2027-01-08', upc: '0123', cover: 'https://img.example/a.jpg' };
+
+async function setup({ releases = [REL], autopost = { enabled: true }, releaseEdits = {}, state = { seededAt: '2027-01-01T00:00:00Z', posts: {} }, pending = '' } = {}) {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), 'ig-'));
+  const put = async (p, v) => { await fs.mkdir(path.dirname(path.join(root, p)), { recursive: true }); await fs.writeFile(path.join(root, p), typeof v === 'string' ? v : JSON.stringify(v)); };
+  await put('config.json', { siteUrl: 'https://friendswithbears.com', artists: [] });
+  await put('data/overrides.json', { autopost, releases: releaseEdits });
+  await put('site/data/releases.json', { releases });
+  await put('data/pending-upcs.txt', pending);
+  if (state) await put('data/instagram-state.json', state);
+  const calls = [], saved = [];
+  let current = state;
+  const api = {
+    createContainer: async (url, caption) => { calls.push(['container', url, caption]); return 'c1'; },
+    waitReady: async () => {},
+    publish: async () => { calls.push(['publish']); return 'm1'; },
+  };
+  const save = async (s) => {
+    current = structuredClone(s);
+    saved.push(current);
+    calls.push(['save', current.posts['upc:123']?.status]);
+    await put('data/instagram-state.json', current);
+  };
+  const go = (o = {}) => runJob({ root, now: NOW, api, save, reachable: async () => true, ...o });
+  return { calls, saved, api, go, state: () => current, count: (n) => calls.filter((c) => c[0] === n).length };
+}
+
+test('posts once', async () => {
+  const t = await setup();
+  await t.go(); await t.go();
+  assert.equal(t.count('publish'), 1);
+  assert.equal(t.state().posts['upc:123'].status, 'posted');
+});
+test('the marker is saved before publishing', async () => {
+  const t = await setup();
+  await t.go();
+  assert.deepEqual(t.calls.filter((c) => c[0] !== 'container').map((c) => c.join(':')), ['save:posting', 'publish', 'save:posted']);
+});
+test('nothing publishes when the marker cannot be saved', async () => {
+  const t = await setup();
+  await assert.rejects(t.go({ save: async () => { throw new Error('push rejected'); } }));
+  assert.equal(t.count('publish'), 0);
+});
+test('a publish error becomes "check" and is not retried', async () => {
+  const t = await setup();
+  let tries = 0;
+  t.api.publish = async () => { tries++; throw new Error('boom'); };
+  const r = await t.go(); await t.go();
+  assert.equal(t.state().posts['upc:123'].status, 'check');
+  assert.equal(tries, 1);
+  assert.deepEqual(r.failed, ['upc:123']);
+});
+test('a processing error counts an attempt', async () => {
+  const t = await setup();
+  t.api.waitReady = async () => { throw new Error('bad image of Secret Song'); };
+  await t.go();
+  assert.equal(t.state().posts['upc:123'].status, 'failed');
+  assert.equal(t.state().posts['upc:123'].attempts, 1);
+  assert.ok(!JSON.stringify(t.state()).includes('Secret Song'));
+});
+test('an unreachable cover waits without using an attempt', async () => {
+  const t = await setup();
+  await t.go({ reachable: async () => false });
+  assert.equal(t.calls.length, 0);
+});
+test('an uploaded cover uses the site address, and edits apply', async () => {
+  const t = await setup({ releaseEdits: { 'upc:123': { cover: 'covers/x.jpg', title: 'Renamed' } } });
+  await t.go();
+  const c = t.calls.find((x) => x[0] === 'container');
+  assert.equal(c[1], 'https://friendswithbears.com/covers/x.jpg');
+  assert.match(c[2], /^Renamed by Hidden Artist/);
+});
+test('a hidden release is not posted', async () => {
+  const t = await setup({ releaseEdits: { 'upc:123': { hidden: true } } });
+  await t.go();
+  assert.equal(t.count('publish'), 0);
+});
+test('the first enabled run posts nothing from the back catalog', async () => {
+  const t = await setup({ state: null });
+  await t.go();
+  assert.equal(t.count('publish'), 0);
+  assert.equal(t.state().posts['upc:123'].status, 'backlog');
+});
+test('delivered releases are tracked by barcode', async () => {
+  const t = await setup({ releases: [], pending: '# c\n0999 2027-02-01\n' });
+  await t.go();
+  assert.equal(t.state().posts['upc:999'].status, 'queued');
+});
+test('"it posted" is recorded', async () => {
+  const t = await setup({
+    state: { seededAt: 'x', posts: { 'upc:123': { status: 'check', at: '2027-01-08T00:00:00Z' } } },
+    autopost: { enabled: true, releases: { 'upc:123': { resolve: { action: 'posted', at: '2027-01-08T01:00:00Z' } } } },
+  });
+  await t.go();
+  assert.equal(t.state().posts['upc:123'].status, 'posted');
+  assert.equal(t.count('publish'), 0);
+});
+test('a dry run calls neither Instagram nor save', async () => {
+  const t = await setup();
+  const r = await t.go({ dryRun: true });
+  assert.equal(t.calls.length, 0);
+  assert.deepEqual(r.posted, ['upc:123']);
+});
+test('saved results hold no titles or artists', async () => {
+  const t = await setup();
+  await t.go();
+  const text = JSON.stringify(t.saved);
+  assert.ok(!text.includes('Secret Song') && !text.includes('Hidden Artist'));
+});
