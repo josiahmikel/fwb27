@@ -235,7 +235,7 @@ label.opt { cursor: pointer; }
     <div class="seg" id="seg-dev"><button data-dev="desktop" aria-pressed="true">Desktop</button><button data-dev="phone" aria-pressed="false">Phone</button></div>
     <div class="seg" id="seg-view"><button data-v="c" aria-pressed="true">Carousel</button><button data-v="g" aria-pressed="false">Grid</button></div>
     <span class="grow"></span>
-    <div class="seg" id="seg-act"><button data-act="add">+ Release</button><button data-act="artists">Artists</button><button data-act="upcoming">Delivered <b id="upn"></b></button><button data-act="more">More</button></div>
+    <div class="seg" id="seg-act"><button data-act="add">+ Release</button><button data-act="artists">Artists</button><button data-act="instagram">Instagram</button><button data-act="upcoming">Delivered <b id="upn"></b></button><button data-act="more">More</button></div>
     <button class="btn" id="refresh" type="button" title="Sync">Sync</button>
     <button class="btn" id="lock" type="button">Lock</button>
   </div>
@@ -347,11 +347,11 @@ async function ghPut(path, contentB64, message, conn) {
   }
 }
 async function persist(next, what) {
-  const text = JSON.stringify(next, null, 2) + '\n';
+  let text = JSON.stringify(next, null, 2) + '\n';
   let local = false;
   try { const r = await fetch('/api/save', { method: 'POST', body: text }); local = r.ok; if (!r.ok && r.status !== 404 && r.status !== 405 && r.status !== 501) throw new Error((await r.json().catch(() => ({}))).error || 'save failed'); } catch (e) { if (!(e instanceof TypeError)) throw e; }
   if (local) { await loadSite(); toast(what + ' · the site is updated.'); return; }
-  if (gh()?.token && gh()?.repo) { await ghPut('data/overrides.json', b64utf8(text), 'Admin: ' + what); ov = next; toast(what + ' · saved to GitHub, the site updates in a minute or two.'); return; }
+  if (gh()?.token && gh()?.repo) { next = await (await igModule()).withFreshAutopost(next, gh()); text = JSON.stringify(next, null, 2) + '\n'; await ghPut('data/overrides.json', b64utf8(text), 'Admin: ' + what); ov = next; toast(what + ' · saved to GitHub, the site updates in a minute or two.'); return; }
   throw new Error('Saving needs this page opened from your computer (node scripts/serve.mjs) or GitHub connected under Site.');
 }
 async function uploadCover(file, name) {
@@ -413,6 +413,19 @@ async function panelUpcoming() {
     const rgb = r.cover && await accentOf(r.cover), el = document.querySelector(`#editor .sheet[data-i="${i}"]`);
     if (rgb && el) { el.style.setProperty('--accent', `rgb(${rgb})`); el.style.setProperty('--accent-rgb', rgb.join(', ')); }
   }
+}
+
+/* ---------- Instagram ---------- */
+const igModule = () => import('./instagram.mjs');
+async function panelInstagram() {
+  try {
+    await (await igModule()).panel({
+      conn: gh(), drawer, coverSrc, esc, toast, autopost: ov.autopost || {}, handles: handlesNow(),
+      releases: allRaw().map(effective).filter((r) => !r.hidden), upcoming: up.upcoming,
+      put: (path, text, message) => ghPut(path, b64utf8(text), message),
+      setAutopost: (a) => { ov.autopost = a; }, current: () => ov.autopost || {},
+    });
+  } catch (e) { toast(e.message, true); }
 }
 
 /* ---------- Releases ---------- */
@@ -665,7 +678,7 @@ async function start(d) { up = d; await loadSite(); render(); }
 function wireBar() {
   document.querySelectorAll('[data-dev]').forEach((b) => (b.onclick = () => { $('pv')?.classList.toggle('phone', b.dataset.dev === 'phone'); document.querySelectorAll('[data-dev]').forEach((x) => x.setAttribute('aria-pressed', String(x === b))); }));
   document.querySelectorAll('[data-v]').forEach((b) => (b.onclick = () => { const f = $('pv'), d = f?.contentDocument, w = f?.contentWindow; if (!d) return; d.dispatchEvent(new w.KeyboardEvent('keydown', { key: b.dataset.v === 'g' ? 'ArrowDown' : 'Escape', bubbles: true })); document.querySelectorAll('[data-v]').forEach((x) => x.setAttribute('aria-pressed', String(x === b))); }));
-  document.querySelectorAll('[data-act]').forEach((b) => (b.onclick = () => { const a = b.dataset.act; if (a === 'add') openEditor(null); else if (a === 'artists') panelArtists(); else if (a === 'upcoming') panelUpcoming(); else panelMore(); }));
+  document.querySelectorAll('[data-act]').forEach((b) => (b.onclick = () => { const a = b.dataset.act; if (a === 'add') openEditor(null); else if (a === 'artists') panelArtists(); else if (a === 'upcoming') panelUpcoming(); else if (a === 'instagram') panelInstagram(); else panelMore(); }));
 }
 wireBar();
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('editor').hidden) closeEditor(); });
