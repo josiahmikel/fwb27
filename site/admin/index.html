@@ -423,6 +423,7 @@ async function panelInstagram() {
       account: (ov.site?.instagramUrl || 'https://www.instagram.com/friendswbears/').replace(/\/+$/, '').split('/').pop(),
       releases: allRaw().map(effective).filter((r) => !r.hidden), upcoming: up.upcoming,
       setAutopost: (a) => { ov.autopost = a; }, current: () => ov.autopost || {},
+      setSite: (s) => { ov.site = s; },
     });
   } catch (e) { toast(e.message, true); }
 }

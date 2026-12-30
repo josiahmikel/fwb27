@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { DEFAULTS, laToUtc, dueAt, decide, buildCaption, seed, signature, hasTwin } from '../site/admin/ig-rules.mjs';
+import { DEFAULTS, laToUtc, dueAt, decide, buildCaption, seed, signature, hasTwin, artistNames } from '../site/admin/ig-rules.mjs';
 
 const R = { title: 'Song', artist: 'creaturethief', date: '2027-01-08', upc: '123' };
 const on = { ...DEFAULTS, enabled: true, releases: {} };
@@ -87,4 +87,14 @@ test('a release already posted under another id is held', () => {
   assert.ok(!signature(R).includes('Song'));
   assert.equal(run({ twin: true }).action, 'hold');
   assert.equal(run({ twin: true, autopost: cfg({ now: iso('2027-01-08', '09:00') }) }).action, 'post');
+});
+test('a back catalog release given a date and time is posted then', () => {
+  const entry = { status: 'backlog', at: iso('2027-01-01', '10:00') };
+  const autopost = cfg({ date: '2027-01-08', time: '10:00' });
+  assert.equal(run({ entry, autopost, now: at('2027-01-08', '09:00') }).action, 'wait');
+  assert.equal(run({ entry, autopost }).action, 'post');
+});
+test('each artist in a shared credit is tagged', () => {
+  assert.deepEqual(artistNames('April Fridae, zayok & Someone'), ['April Fridae', 'zayok', 'Someone']);
+  assert.equal(buildCaption('{artist}', { artist: 'April Fridae, zayok & Someone' }, { 'april fridae': 'aprilfridae', zayok: 'zayoklove' }), '@aprilfridae, @zayoklove & Someone');
 });

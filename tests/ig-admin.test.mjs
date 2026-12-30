@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { queueRows, allPosts, pickPost } from '../site/admin/ig-rows.mjs';
 import { DEFAULTS, laToUtc } from '../site/admin/ig-rules.mjs';
-import { readRepoJson, saveOverrides, saveAutopost, isPast } from '../site/admin/instagram.mjs';
+import { readRepoJson, saveOverrides, saveAutopost, saveHandles, isPast } from '../site/admin/instagram.mjs';
 
 const NOW = laToUtc('2027-01-08', '09:00');
 const live = (upc, date, more = {}) => ({ id: 'id' + upc, upc, date, title: 'T' + upc, artist: 'a', cover: 'c.jpg', ...more });
@@ -98,4 +98,10 @@ test('every post is in one list, most urgent first, each selectable', () => {
   assert.equal(pickPost(all, 'upc:1').key, 'upc:1');
   assert.equal(pickPost(all, 'gone').id, all[0].id);
   assert.equal(pickPost([], 'x'), undefined);
+});
+test('saving a username keeps the rest of the settings', async () => {
+  const g = github({ 'data/overrides.json': { releases: { k: 1 }, site: { slots: 8, instagram: { a: 'x' } } } });
+  const site = await saveHandles({ b: 'bee', a: '' }, g);
+  assert.deepEqual(site.instagram, { a: '', b: 'bee' });
+  assert.deepEqual(g.files['data/overrides.json'], { releases: { k: 1 }, site: { slots: 8, instagram: { a: '', b: 'bee' } } });
 });

@@ -24,11 +24,17 @@ export function dueAt(release, autopost, key) {
   return laToUtc(c.date || release.date, c.time || autopost.defaultTime || DEFAULTS.defaultTime);
 }
 
+export const artistNames = (artist) => String(artist || '').split(/,\s*|\s+&\s+/).filter(Boolean);
+const tagged = (artist, handles) => {
+  const one = (name) => (handles[name.toLowerCase()] ? '@' + handles[name.toLowerCase()] : name);
+  if (handles[artist.toLowerCase()]) return one(artist);
+  return artist.split(/(,\s*|\s+&\s+)/).map((part, i) => (i % 2 ? part : one(part))).join('');
+};
+
 export function buildCaption(template, release, handles = {}) {
-  const handle = handles[String(release.artist || '').toLowerCase()];
   return String(template || DEFAULTS.caption)
     .replaceAll('{title}', () => release.title || '')
-    .replaceAll('{artist}', () => (handle ? '@' + handle : release.artist || ''));
+    .replaceAll('{artist}', () => tagged(String(release.artist || ''), handles));
 }
 
 // A short fingerprint of a release, so one posted under an earlier id is recognised without storing its title.
@@ -51,7 +57,7 @@ export function decide({ release, key, autopost, entry, now, handles, twin }) {
   // each "Post now" or "Post again" is acted on once: the job records which one it used (no clock comparisons)
   const pressed = Boolean(c.now) && c.now !== entry?.used;
   if (status === 'posted') return out('ignore');
-  if (status === 'backlog' && !pressed) return out('ignore');
+  if (status === 'backlog' && !pressed && !c.date) return out('ignore');   // a date set by hand brings it back
   const resolved = c.resolve && c.resolve.at !== entry?.usedResolve ? c.resolve.action : null;
   if (resolved === 'posted') return out('ignore');
   if (resolved !== 'retry') {
