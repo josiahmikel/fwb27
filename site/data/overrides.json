@@ -63,6 +63,19 @@
           "url": "https://www.youtube.com/watch?v=9TxQM1WecbE"
         }
       ]
+    },
+    "upc:610405187062": {
+      "links": {
+        "spotify": "https://open.spotify.com/track/2dWCbLLID6WdD2pAEmx1Kt?si=d200d88777214600",
+        "itunes": "https://music.apple.com/us/album/money-15-single/6852762113",
+        "amazon": "https://music.amazon.com/tracks/B0HWTCZ9NR/?ref=dm_sh_ZhJ49zejruahgSYeFRbZprcJG",
+        "youtubeMusic": "https://music.youtube.com/playlist?list=OLAK5uy_n4nH0XJxlLqznmy_b9765f0ohmP4pqgfM&si=JSHmMaLlo8wY90bQ&drli=1",
+        "tidal": "https://tidal.com/album/589131455/u",
+        "pandora": "https://www.pandora.com/artist/creaturethief/money-15/money-15/TR5rZ4ZbXcv2dqw?part=ug-desktop&corr=105009959669897377",
+        "anghami": "https://play.anghami.com/album/1107181888?refer=featurefm&ffm=FFM_2d5f0ca070a243b58b245d4acf7a5ab3",
+        "iheart": "https://www.iheart.com/artist/creaturethief-48929426/songs/money-15-456580736/",
+        "kkbox": "https://www.kkbox.com/tw/tc/album/-qUuizrkB5ro8Wg10f"
+      }
     }
   },
   "order": [],
