@@ -1,0 +1,43 @@
+name: Post releases to Instagram
+
+on:
+  schedule:
+    - cron: "*/15 * * * *"
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Only report what would be posted"
+        type: boolean
+        default: true
+  push:
+    branches: [main]
+    paths: ["data/overrides.json"]   # saving on the admin page (e.g. Post now)
+
+permissions:
+  contents: write
+
+concurrency:
+  group: instagram          # never two posting runs at once
+  cancel-in-progress: false
+
+jobs:
+  post:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main          # the newest results, not the commit that queued this run
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check the posting rules
+        run: node --test tests/*.test.mjs
+      - name: Post what is due
+        env:
+          IG_TOKEN_KEY: ${{ secrets.IG_TOKEN_KEY }}
+          DRY_RUN: ${{ inputs.dry_run }}
+        run: |
+          git config user.name "release-bot"
+          git config user.email "release-bot@users.noreply.github.com"
+          node scripts/instagram-post.mjs
