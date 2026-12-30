@@ -1,7 +1,33 @@
 {
   "label": "Friends With Bears Records",
-  "updated": "2026-12-29T23:41:00.062Z",
+  "updated": "2026-12-30T15:13:06.300Z",
   "releases": [
+    {
+      "id": "am6852762113",
+      "title": "money 15",
+      "artist": "creaturethief",
+      "artists": [
+        "creaturethief"
+      ],
+      "type": "single",
+      "date": "2026-12-30",
+      "upc": "0610405187062",
+      "cover": "https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/83/b6/0b/83b60bff-08e4-ffb1-dd55-e18c00a11462/1865711.jpg/1000x1000bb.jpg",
+      "links": {
+        "apple": "https://music.apple.com/us/album/money-15-single/6852762113"
+      },
+      "firstSeen": "2026-12-30T15:13:06.300Z",
+      "source": "apple",
+      "tracks": [
+        "money 15"
+      ],
+      "previews": [
+        "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/7a/ea/b5/7aeab5a3-f21f-9c91-076a-1520e1d85849/mzaf_11097743589046772982.plus.aac.p.m4a"
+      ],
+      "durations": [
+        138557
+      ]
+    },
     {
       "id": "dz1177131091",
       "title": "pickup",
