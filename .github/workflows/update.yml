@@ -44,7 +44,9 @@ jobs:
       - name: Make Instagram pictures
         if: steps.due.outputs.run == 'true'
         continue-on-error: true   # never hold back the site; posting waits until the picture exists
-        run: node scripts/instagram-frames.mjs
+        run: |
+          command -v convert || { sudo apt-get update -qq && sudo apt-get install -y -qq imagemagick; }
+          node scripts/instagram-frames.mjs
       - name: Save changes
         if: steps.due.outputs.run == 'true'
         run: |
