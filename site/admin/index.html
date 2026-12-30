@@ -141,7 +141,7 @@ main.wide { width: min(1600px, 100%); }
 .pv-wrap { display: flex; justify-content: center; transition: margin-right .2s; }
 .pv-wrap.drawer { margin-right: 490px; }
 main.drawer-open .pv-bar, main.drawer-open .hint2 { margin-right: 490px; transition: margin-right .2s; }
-.pv-frame { width: 100%; height: calc(100vh - 175px); min-height: 420px; border: 0; border-radius: 14px; background: #fff; box-shadow: 0 0 0 .5px rgba(0,0,0,.1), 0 30px 80px -30px rgba(0,0,0,.35); transition: width .2s; }
+.pv-frame { width: 100%; height: calc(100vh - 100px); min-height: 420px; border: 0; border-radius: 14px; background: #fff; box-shadow: 0 0 0 .5px rgba(0,0,0,.1), 0 30px 80px -30px rgba(0,0,0,.35); transition: width .2s; }
 .pv-frame.phone { width: 390px; }
 #editor.side { background: transparent; -webkit-backdrop-filter: none; backdrop-filter: none; pointer-events: none; padding: 14px; place-items: start end; overflow: hidden; }
 #editor.side .sheet { pointer-events: auto; width: min(470px, 100%); max-height: calc(100vh - 28px); overflow-y: auto; background: rgba(255,255,255,.97); }
@@ -232,14 +232,12 @@ label.opt { cursor: pointer; }
 </div>
 <main id="app" class="wide" hidden>
   <div class="pv-bar">
-    <div class="seg" id="seg-dev"><button data-dev="desktop" aria-pressed="true">Desktop</button><button data-dev="phone" aria-pressed="false">Phone</button></div>
-    <div class="seg" id="seg-view"><button data-v="c" aria-pressed="true">Carousel</button><button data-v="g" aria-pressed="false">Grid</button></div>
+    <div class="seg" id="seg-page"><button data-page="releases" aria-pressed="true">Releases</button><button data-page="instagram" aria-pressed="false">Instagram</button></div>
     <span class="grow"></span>
-    <div class="seg" id="seg-act"><button data-act="add">+ Release</button><button data-act="artists">Artists</button><button data-act="instagram">Instagram</button><button data-act="upcoming">Delivered <b id="upn"></b></button><button data-act="more">More</button></div>
+    <div class="seg" id="seg-act"><button data-act="add">+ Release</button><button data-act="artists">Artists</button><button data-act="upcoming">Pending <b id="upn"></b></button><button data-act="more">More</button></div>
     <button class="btn" id="refresh" type="button" title="Sync">Sync</button>
     <button class="btn" id="lock" type="button">Lock</button>
   </div>
-  <p class="hint2">Click a cover or a title to edit that release, or an artist name to edit the artist.</p>
   <div id="view"></div>
 </main>
 <div id="editor" class="ov" hidden></div>
@@ -379,7 +377,7 @@ function upCard(r, i) {
     <div class="rhead">${r.cover ? `<div class="frame"><img src="${r.cover}" alt=""></div>` : '<div class="frame none">No artwork</div>'}
       <div class="rtitle"><h2>${esc(title)}</h2><p class="artist">${esc(r.artists.join(', ') || 'No artist yet')}</p>
       <p class="meta">${esc([nice(r.type), when(r.releaseDate)].filter(Boolean).join(' · '))}</p>
-      <ul class="chips"><li class="chip status">Delivered</li>${r.upc ? '' : '<li class="chip">No UPC yet</li>'}</ul></div></div>
+      <ul class="chips"><li class="chip status">Pending</li>${r.upc ? '' : '<li class="chip">No UPC yet</li>'}</ul></div></div>
     ${r.tracks.length ? `<ol class="tracks">${r.tracks.map((t) => `<li><span>${esc(t.title)}${t.version ? ` (${esc(t.version)})` : ''}${t.explicit ? '<span class="e">E</span>' : ''}</span></li>`).join('')}</ol>` : '<p class="none-t">No tracks added yet</p>'}
     ${rows ? `<dl>${rows}</dl>` : ''}</article>`;
 }
@@ -408,7 +406,7 @@ function accentOf(src) {
 async function panelUpcoming() {
   const live = new Set(raw.map((r) => bare(r.upc)).filter(Boolean));
   const list = up.upcoming.filter((r) => !r.upc || !live.has(bare(r.upc)));
-  drawer(`<div class="sheet card"><h3>Delivered, going public soon</h3><p class="note" style="margin-bottom:12px">Synced ${esc((up.importedAt || up.updated || '').slice(0, 10))}. Each one goes onto the site as soon as a store has it.</p>${list.length ? list.map(upCard).join('') : '<p class="empty" style="padding:24px 0">Nothing delivered and waiting right now.</p>'}</div>`);
+  drawer(`<div class="sheet card"><h3>Pending</h3>${list.length ? list.map(upCard).join('') : '<p class="empty" style="padding:24px 0">Nothing delivered and waiting right now.</p>'}</div>`);
   for (const [i, r] of list.entries()) {
     const rgb = r.cover && await accentOf(r.cover), el = document.querySelector(`#editor .sheet[data-i="${i}"]`);
     if (rgb && el) { el.style.setProperty('--accent', `rgb(${rgb})`); el.style.setProperty('--accent-rgb', rgb.join(', ')); }
@@ -420,7 +418,8 @@ const igModule = () => import('./instagram.mjs');
 async function panelInstagram() {
   try {
     await (await igModule()).panel({
-      conn: gh(), drawer, coverSrc, esc, toast, autopost: ov.autopost || {}, handles: handlesNow(),
+      conn: gh(), coverSrc, esc, toast, autopost: ov.autopost || {}, handles: handlesNow(),
+      show: (html) => { if (page !== 'instagram') return false; $('view').innerHTML = html; return true; },
       releases: allRaw().map(effective).filter((r) => !r.hidden), upcoming: up.upcoming,
       setAutopost: (a) => { ov.autopost = a; }, current: () => ov.autopost || {},
     });
@@ -490,7 +489,6 @@ function drawEditor() {
       <h3>Streaming links</h3>
       <div class="row" style="margin-top:0">${linkChips()}</div>${popHtml()}
       <h3>Music videos</h3>
-      <p class="note" style="margin:-2px 0 10px">YouTube videos for this song. They show in the “More by” section of this artist’s release pages.</p>
       ${D.videos.map((v, i) => `<div class="vrow"><input class="field" data-vt="${i}" placeholder="Title (optional)" value="${esc(v.title)}"><input class="field" data-vu="${i}" placeholder="YouTube link" value="${esc(v.url)}"><button class="ic" data-vdel="${i}" title="Remove">×</button></div>`).join('')}
       <div class="row"><button class="lk add" id="addvideo">+ Add music video</button></div>
       <h3>Release page</h3>
@@ -583,8 +581,6 @@ async function saveRelease() {
 function viewEdit() {
   $('view').innerHTML = '<div class="pv-wrap"><iframe class="pv-frame" id="pv" title="Your site"></iframe></div>';
   const f = $('pv'); f.src = '../?edit=1&_=' + Date.now();
-  if (document.querySelector('[data-dev=phone][aria-pressed=true]')) f.classList.add('phone');
-  document.querySelectorAll('[data-v]').forEach((x) => x.setAttribute('aria-pressed', String(x.dataset.v === 'c')));
   f.onload = () => {
     const doc = f.contentDocument, win = f.contentWindow; if (!doc || !win) return;
     const st = doc.createElement('style');
@@ -592,6 +588,7 @@ function viewEdit() {
       .ring li:hover .ring-crop, .grid li:hover .g-cover { outline: 2px dashed #0a84ff; outline-offset: 4px; }
       .info:hover, .g-artist:hover, .i-artist:hover { outline: 2px dashed #0a84ff; outline-offset: 4px; border-radius: 4px; }`;
     doc.head.append(st);
+    win.__showGrid?.();
     const data = () => JSON.parse(doc.getElementById('releases-data').textContent);
     win.__adminEdit = (i) => { try { openEditor(data()[i].key); return true; } catch { return false; } };
     const on = (sel, fn) => doc.querySelectorAll(sel).forEach((n) => n.addEventListener('click', fn, true));
@@ -613,7 +610,6 @@ function openArtist(name) {
   drawer(`<div class="sheet card"><h3>Artist</h3><div class="form"><label>Name</label><b style="font-size:18px">${esc(name)}</b>
     <label>Instagram handle</label><input class="field" id="a-ig" placeholder="handle" value="${esc(handle)}">
     <label>New releases</label><span style="display:flex;gap:10px;align-items:center"><span class="note">${stopped ? 'Not watching' : watched ? 'Watching' : 'Not on the watch list'}</span>${stopped || !watched ? '<button class="btn small" id="a-watch">Watch for new releases</button>' : '<button class="btn small danger" id="a-stop">Stop watching</button>'}</span></div>
-    <p class="note" style="margin-top:10px">Stopping keeps their existing releases on the site but looks for nothing new from them.</p>
     <div class="foot"><button class="btn" id="a-all">All artists…</button><span class="grow"></span><button class="btn" id="a-cancel">Cancel</button><button class="btn primary" id="a-save">Save</button></div></div>`);
   $('a-cancel').onclick = closeEditor; $('a-all').onclick = panelArtists;
   if ($('a-stop')) $('a-stop').onclick = () => changeOv(stopFn(name), 'Stopped watching ' + name, () => openArtist(name));
@@ -625,10 +621,10 @@ function panelArtists() {
   const add = (n, w) => { if (!n) return; const k = n.toLowerCase(); names.set(k, { name: names.get(k)?.name || n }); };
   (site.artists || []).forEach((n) => add(n)); allRaw().forEach((r) => (r.artists?.length ? r.artists : [r.artist]).forEach((n) => add(n))); (ov.stopWatching || []).forEach((n) => add(n));
   const handles = handlesNow(), stopped = stoppedSet(), watched = watchedSet();
-  drawer(`<div class="sheet card"><h3>Artists</h3><p class="note" style="margin-bottom:14px">"Watching" artists are checked daily for new releases. After you stop watching one, their existing releases stay but nothing new from them is picked up.</p>
+  drawer(`<div class="sheet card"><h3>Artists</h3>
     <div class="people">${[...names.entries()].sort((a, b) => a[1].name.localeCompare(b[1].name)).map(([k, v]) => `<div class="person" style="grid-template-columns:1fr"><span class="n">${esc(v.name)}<span class="w">${stopped.has(k) ? 'Not watching' : watched.has(k) ? 'Watching' : ''}</span></span><span style="display:flex;gap:8px"><input class="field" data-ig="${esc(k)}" placeholder="Instagram handle" value="${esc(handles[k] || '')}">${stopped.has(k) ? `<button class="btn small" data-watch="${esc(v.name)}">Watch again</button>` : watched.has(k) ? `<button class="btn small danger" data-unwatch="${esc(v.name)}">Stop</button>` : `<button class="btn small" data-watch="${esc(v.name)}">Watch</button>`}</span></div>`).join('')}</div>
     <h3>Watch another artist</h3><div style="display:flex;gap:8px"><input class="field" id="newartist" placeholder="Name, as on Spotify / Apple Music"><button class="btn primary" id="addartist">Add</button></div>
-    <div class="foot"><span class="grow note">Handles save with the button; watching changes save right away.</span><button class="btn primary" id="saveartists">Save</button></div></div>`);
+    <div class="foot"><span class="grow"></span><button class="btn primary" id="saveartists">Save</button></div></div>`);
   $('addartist').onclick = () => { const n = $('newartist').value.trim(); if (n) changeOv((o) => { o.artists = [...new Set([...(o.artists || []), n])]; o.stopWatching = (o.stopWatching || []).filter((x) => x.toLowerCase() !== n.toLowerCase()); }, 'Artist added', panelArtists); };
   document.querySelectorAll('[data-unwatch]').forEach((b) => (b.onclick = () => changeOv(stopFn(b.dataset.unwatch), 'Stopped watching ' + b.dataset.unwatch, panelArtists)));
   document.querySelectorAll('[data-watch]').forEach((b) => (b.onclick = () => changeOv(watchFn(b.dataset.watch), 'Watching ' + b.dataset.watch, panelArtists)));
@@ -637,7 +633,7 @@ function panelArtists() {
 function panelMore() {
   const hidden = allRaw().map(effective).filter((r) => r.hidden), c = gh() || {};
   drawer(`<div class="sheet card"><h3>Hidden releases</h3>${hidden.length || (site.configHidden || []).length ? `<div class="people">${hidden.map((r) => `<div class="person two"><span class="n">${esc(r.title)}<span class="w">${esc(r.artist)}</span></span><button class="btn small" data-unhide="${esc(keyOf(r))}">Show again</button></div>`).join('')}${(site.configHidden || []).map((r) => `<div class="person two"><span class="n">${esc(r.title)}<span class="w">${esc(r.artist)} · hidden in the site setup</span></span><button class="btn small" data-unhide-config="${esc(r.entry)}">Show again</button></div>`).join('')}</div>` : '<p class="note">Nothing hidden. Hide a release from its editor.</p>'}
-    <h3>Saving from anywhere</h3><p class="note" style="margin-bottom:12px">${c.token ? 'Connected: Save works on this device.' : 'Not connected yet.'} Connect GitHub once with a fine-grained token for this repository (“Contents: read and write”). With “Remember on all my devices” on, the token is kept in the repository, encrypted with your admin password, so you only need the password on a phone, a library computer or anywhere else.</p><div class="form">
+    <h3>Saving from anywhere</h3><p class="note" style="margin-bottom:12px">${c.token ? 'Connected.' : 'Not connected yet.'}</p><div class="form">
       <label>Repository</label><input class="field" id="g-repo" placeholder="josiahmikel/fwb27" value="${esc(c.repo || 'josiahmikel/fwb27')}">
       <label>Branch</label><input class="field" id="g-branch" placeholder="main" value="${esc(c.branch || '')}">
       <label>Token</label><input class="field" id="g-token" type="password" placeholder="github_pat_…" value="${esc(c.token || '')}">
@@ -672,12 +668,17 @@ function drawer(html) {
   $('xclose').onclick = closeEditor;
   e.hidden = false; pvDrawer(true);
 }
-function render() { viewEdit(); $('upn').textContent = up.upcoming.filter((r) => !r.upc || !new Set(raw.map((x) => bare(x.upc)).filter(Boolean)).has(bare(r.upc))).length || ''; }
+function render() { if (page === 'instagram') panelInstagram(); else viewEdit(); $('upn').textContent = up.upcoming.filter((r) => !r.upc || !new Set(raw.map((x) => bare(x.upc)).filter(Boolean)).has(bare(r.upc))).length || ''; }
+let page = 'releases';
+function showPage(next) {
+  page = next; closeEditor();
+  document.querySelectorAll('[data-page]').forEach((x) => x.setAttribute('aria-pressed', String(x.dataset.page === page)));
+  render();
+}
 async function start(d) { up = d; await loadSite(); render(); }
 function wireBar() {
-  document.querySelectorAll('[data-dev]').forEach((b) => (b.onclick = () => { $('pv')?.classList.toggle('phone', b.dataset.dev === 'phone'); document.querySelectorAll('[data-dev]').forEach((x) => x.setAttribute('aria-pressed', String(x === b))); }));
-  document.querySelectorAll('[data-v]').forEach((b) => (b.onclick = () => { const f = $('pv'), d = f?.contentDocument, w = f?.contentWindow; if (!d) return; d.dispatchEvent(new w.KeyboardEvent('keydown', { key: b.dataset.v === 'g' ? 'ArrowDown' : 'Escape', bubbles: true })); document.querySelectorAll('[data-v]').forEach((x) => x.setAttribute('aria-pressed', String(x === b))); }));
-  document.querySelectorAll('[data-act]').forEach((b) => (b.onclick = () => { const a = b.dataset.act; if (a === 'add') openEditor(null); else if (a === 'artists') panelArtists(); else if (a === 'upcoming') panelUpcoming(); else if (a === 'instagram') panelInstagram(); else panelMore(); }));
+  document.querySelectorAll('[data-page]').forEach((b) => (b.onclick = () => showPage(b.dataset.page)));
+  document.querySelectorAll('[data-act]').forEach((b) => (b.onclick = () => { const a = b.dataset.act; if (a === 'add') openEditor(null); else if (a === 'artists') panelArtists(); else if (a === 'upcoming') panelUpcoming(); else panelMore(); }));
 }
 wireBar();
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('editor').hidden) closeEditor(); });

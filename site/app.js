@@ -223,8 +223,10 @@ function animateTo(to, ms, ease, done) {
   };
   anim = requestAnimationFrame(frame);
 }
+let gridOnly = false;   // the admin page shows just the grid
+window.__showGrid = () => { gridOnly = true; stopAnim(); busy = false; mode = 'g'; s = 0; paint(); vG.scrollTop = 0; };
 function commit() {       // slide the rest of the way into the other version
-  if (busy) return;
+  if (busy || (gridOnly && mode === 'g')) return;
   // The drag that got us here is finished: anything the finger does from now on must not pull again.
   pd = null; gd = null; gt = null; stage.classList.remove('dragging');
   const next = mode === 'c' ? 'g' : 'c';
@@ -237,7 +239,7 @@ function commit() {       // slide the rest of the way into the other version
 function cancel() { if (!busy && s !== 0) animateTo(0, RM ? 0 : 520, easeBack); }
 function beginPull() { if (mode === 'c' && s === 0) vG.scrollTop = 0; }
 function pullTo(p) {      // p = how far the finger has moved toward the other version (negative = wrong way: only stretches a little)
-  if (busy) return;
+  if (busy || (gridOnly && mode === 'g')) return;
   beginPull();
   s = p >= 0
     ? (innerWidth <= 700 ? Math.min(p, SMAX()) : resist(p))
