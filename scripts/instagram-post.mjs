@@ -35,7 +35,7 @@ async function load(root) {
 export async function runJob({ root, now = Date.now(), api, save, reachable, liveKeys, dryRun = false }) {
   const { siteUrl, releases, autopost, handles } = await load(root);
 
-  let state = { seededAt: null, tokenRefreshedAt: null, posts: {}, ...(await readJson(path.join(root, STATE), {})) };
+  let state = { seededAt: null, posts: {}, ...(await readJson(path.join(root, STATE), {})) };
   const before = JSON.stringify(state);
   const stamp = () => new Date(now).toISOString();
   const pending = await fs.readFile(path.join(root, 'data/pending-upcs.txt'), 'utf8').catch(() => '');
@@ -154,16 +154,6 @@ async function main() {
   if (result.held.length) console.log(`Waiting for you on the admin page: ${result.held.join(', ')}`);
   if (result.failed.length) { console.log(`Failed: ${result.failed.join(', ')}`); process.exitCode = 1; }
 
-  // the key lasts 60 days; renew it weekly (it must be at least a day old, so the first run only notes the date)
-  if (!dryRun) {
-    const state = await readJson(path.join(root, STATE), { seededAt: null, posts: {} });
-    if (!state.tokenRefreshedAt) await save({ ...state, tokenRefreshedAt: new Date().toISOString() }, 'Instagram: key noted');
-    else if (Date.now() - Date.parse(state.tokenRefreshedAt) > 7 * 864e5) {
-      await fs.writeFile(path.join(root, TOKEN), JSON.stringify(seal(await api.refresh(), key)) + '\n');
-      push(TOKEN, 'Instagram: renew key');
-      await save({ ...state, tokenRefreshedAt: new Date().toISOString() }, 'Instagram: key renewed');
-    }
-  }
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) await main();

@@ -23,14 +23,14 @@ test('the stored key opens only with its password', () => {
   assert.ok(!JSON.stringify(sealed).includes('abc-token'));
 });
 test('a container carries the image and caption', async () => {
-  const f = fake([200, { data: [{ user_id: '42' }] }], [200, { id: 'c1' }]);
+  const f = fake([200, { data: [{ id: '42', username: 'fwb' }] }], [200, { id: 'c1' }]);
   assert.equal(await api(f).createContainer('https://x/a.jpg', 'hello'), 'c1');
   assert.match(f.calls[1].url, /\/v27\.0\/42\/media$/);
   assert.deepEqual(JSON.parse(f.calls[1].body), { image_url: 'https://x/a.jpg', caption: 'hello' });
   assert.equal(f.calls[1].headers.Authorization, 'Bearer SECRET-TOKEN');
 });
 test('publish returns the media id', async () => {
-  const f = fake([200, { user_id: '42' }], [200, { id: 'm1' }]);
+  const f = fake([200, { data: [{ id: '42', username: 'fwb' }] }], [200, { id: 'm1' }]);
   assert.equal(await api(f).publish('c1'), 'm1');
   assert.match(f.calls[1].url, /\/42\/media_publish$/);
   assert.deepEqual(JSON.parse(f.calls[1].body), { creation_id: 'c1' });
@@ -41,10 +41,14 @@ test('waits for processing, and fails on ERROR', async () => {
   assert.equal(ok.calls.length, 2);
   await assert.rejects(api(fake([200, { status_code: 'ERROR' }])).waitReady('c1'), /ERROR/);
 });
-test('refresh returns the new token', async () => {
-  const f = fake([200, { access_token: 'NEW' }]);
-  assert.equal(await api(f).refresh(), 'NEW');
-  assert.match(f.calls[0].url, /refresh_access_token\?grant_type=ig_refresh_token/);
+test('finds the account through graph.facebook.com', async () => {
+  const f = fake([200, { data: [{ id: '42', username: 'fwb' }] }]);
+  assert.deepEqual(await api(f).account(), { id: '42', username: 'fwb' });
+  assert.equal(f.calls[0].url, 'https://graph.facebook.com/v27.0/me/assigned_instagram_accounts?fields=id,username');
+});
+test('refuses to guess when the key reaches no account or several', async () => {
+  await assert.rejects(api(fake([200, { data: [] }])).userId(), /no Instagram account/);
+  await assert.rejects(api(fake([200, { data: [{ id: '1', username: 'a' }, { id: '2', username: 'b' }] }])).userId(), /more than one.*a, b/);
 });
 test('errors show Meta’s message without the key', async () => {
   const f = fake([400, { error: { message: 'Bad token SECRET-TOKEN' } }]);

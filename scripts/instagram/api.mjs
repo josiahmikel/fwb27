@@ -1,5 +1,5 @@
-// Instagram API with Instagram Login: https://developers.facebook.com/docs/instagram-platform/content-publishing
-const HOST = 'https://graph.instagram.com';
+// Instagram API with Unified Login (graph.facebook.com): https://developers.facebook.com/documentation/instagram-platform/instagram-api-with-unified-login
+const HOST = 'https://graph.facebook.com';
 const VERSION = 'v27.0';
 
 export function makeApi({ token, fetch = globalThis.fetch, sleep = (ms) => new Promise((r) => setTimeout(r, ms)) }) {
@@ -18,15 +18,18 @@ export function makeApi({ token, fetch = globalThis.fetch, sleep = (ms) => new P
     }
     return j;
   };
-  const userId = async () => {
+  const account = async () => {
     if (!me) {
-      const j = await call(`${HOST}/${VERSION}/me?fields=user_id`);
-      me = j.user_id || j.data?.[0]?.user_id;
-      if (!me) throw new Error('Instagram did not return an account id.');
+      const list = (await call(`${HOST}/${VERSION}/me/assigned_instagram_accounts?fields=id,username`)).data || [];
+      if (!list.length) throw new Error('This key has no Instagram account assigned to it.');
+      if (list.length > 1) throw new Error('This key reaches more than one Instagram account: ' + list.map((a) => a.username).join(', '));
+      me = list[0];
     }
     return me;
   };
+  const userId = async () => (await account()).id;
   return {
+    account,
     userId,
     createContainer: async (imageUrl, caption) => (await call(`${HOST}/${VERSION}/${await userId()}/media`, { image_url: imageUrl, caption })).id,
     async waitReady(id) {
@@ -39,7 +42,5 @@ export function makeApi({ token, fetch = globalThis.fetch, sleep = (ms) => new P
       throw new Error('Instagram was still processing the image after 5 minutes.');
     },
     publish: async (containerId) => (await call(`${HOST}/${VERSION}/${await userId()}/media_publish`, { creation_id: containerId })).id,
-    // the refresh endpoint takes the key in the address; errors never include the address
-    refresh: async () => (await call(`${HOST}/refresh_access_token?grant_type=ig_refresh_token&access_token=${encodeURIComponent(token)}`)).access_token,
   };
 }

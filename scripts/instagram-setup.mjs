@@ -15,7 +15,8 @@ const rl = readline.createInterface({ input: process.stdin, output: out, termina
 const token = await new Promise((res) => { rl.question('Paste the Instagram access token (it will not show): ', res); muted = true; });
 rl.close();
 process.stdout.write('\n');
-await makeApi({ token: token.trim() }).userId();   // fails here if Instagram does not accept it
+const { username } = await makeApi({ token: token.trim() }).account();   // fails here if Meta does not accept it
+console.log('This key posts to @' + username + '.');
 const key = crypto.randomBytes(32).toString('base64');
 await fs.writeFile(new URL('../data/instagram-token.enc.json', import.meta.url), JSON.stringify(seal(token.trim(), key)) + '\n');
 console.log(`Saved data/instagram-token.enc.json. Commit that file.

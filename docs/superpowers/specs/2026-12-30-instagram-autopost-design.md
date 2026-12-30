@@ -83,3 +83,7 @@ File and function layout, the exact look of the tab (matching the current admin 
 ## References
 - [Meta: content publishing](https://developers.facebook.com/docs/instagram-platform/content-publishing)
 - [Meta: platform overview and access levels](https://developers.facebook.com/docs/instagram-platform/overview)
+
+## Change, 2026-12-30: Unified Login
+
+Meta does not offer Instagram Login to newer apps, so the scripts use the Instagram API with Unified Login: host graph.facebook.com, account found with GET me/assigned_instagram_accounts, and a system-user key set to never expire (no weekly renewal). This replaces the Instagram Login and 60-day key details above.
