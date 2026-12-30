@@ -93,7 +93,11 @@
   ],
   "unhide": [],
   "autopost": {
-    "releases": {},
+    "releases": {
+      "upc:610405187062": {
+        "now": "2026-12-30T23:50:51.000Z"
+      }
+    },
     "enabled": false,
     "defaultTime": "10:00",
     "caption": "{artist}'s {title} out now"
