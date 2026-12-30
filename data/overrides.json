@@ -82,11 +82,20 @@
           "url": "https://www.youtube.com/watch?v=-3CsKMtWDWw"
         }
       ]
+    },
+    "upc:57914671727": {
+      "genre": "Hip-Hop/Rap"
     }
   },
   "order": [],
   "stopWatching": [
     "eliesriot"
   ],
-  "unhide": []
+  "unhide": [],
+  "autopost": {
+    "releases": {},
+    "enabled": false,
+    "defaultTime": "10:00",
+    "caption": "{artist}'s {title} out now"
+  }
 }
