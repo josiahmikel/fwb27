@@ -31,16 +31,28 @@ export function buildCaption(template, release, handles = {}) {
     .replaceAll('{artist}', () => (handle ? '@' + handle : release.artist || ''));
 }
 
-const newer = (a, b) => Boolean(a) && Date.parse(a) > (b ? Date.parse(b) : 0);
+// A short fingerprint of a release, so one posted under an earlier id is recognised without storing its title.
+export function signature(r) {
+  const squash = (s) => String(s || '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
+  let h = 0x811c9dc5;
+  for (const ch of `${squash(r.title)}|${squash(r.artist)}|${squash(r.type)}`) h = Math.imul(h ^ ch.codePointAt(0), 0x01000193) >>> 0;
+  return h.toString(16);
+}
+export function hasTwin(posts, key, release) {
+  const sig = signature(release);
+  return Object.entries(posts || {}).some(([k, e]) => k !== key && e.sig === sig && ['posted', 'posting', 'check'].includes(e.status));
+}
+
 const out = (action, reason) => (reason ? { action, reason } : { action });
 
-export function decide({ release, key, autopost, entry, now, handles }) {
+export function decide({ release, key, autopost, entry, now, handles, twin }) {
   const c = autopost.releases?.[key] || {};
   const status = entry?.status;
-  const pressed = newer(c.now, entry?.at);   // "Post now" pressed since the last thing that happened
+  // each "Post now" or "Post again" is acted on once: the job records which one it used (no clock comparisons)
+  const pressed = Boolean(c.now) && c.now !== entry?.used;
   if (status === 'posted') return out('ignore');
   if (status === 'backlog' && !pressed) return out('ignore');
-  const resolved = c.resolve && newer(c.resolve.at, entry?.at) ? c.resolve.action : null;
+  const resolved = c.resolve && c.resolve.at !== entry?.usedResolve ? c.resolve.action : null;
   if (resolved === 'posted') return out('ignore');
   if (resolved !== 'retry') {
     if (status === 'posting' || status === 'check') return out('hold', 'Check Instagram: it may already have posted.');
@@ -51,6 +63,7 @@ export function decide({ release, key, autopost, entry, now, handles }) {
   const tracked = status === 'queued' || status === 'failed' || c.date || c.time;
   if (!forced && !tracked && (release.date || '') < laDate(now - AUTO_DAYS * DAY)) return out('ignore');
   if (!forced && key.startsWith('id:')) return out('hold', 'No barcode, so it is not posted automatically.');
+  if (twin && !c.now) return out('hold', 'A release with this title and artist was already posted.');
   if (buildCaption(autopost.caption, release, handles).length > MAX_CAPTION) return out('hold', 'The caption is over 2,200 characters.');
   if (resolved === 'retry') return out('post');
   if (!c.now && !autopost.enabled) return out('wait');
@@ -60,6 +73,8 @@ export function decide({ release, key, autopost, entry, now, handles }) {
   if (!c.now && now - due > LATE_DAYS * DAY) return out('hold', 'More than 7 days past its time.');
   return out('post');
 }
+
+export const isPast = (date, time, now) => laToUtc(date, time) < now;
 
 export function seed(releases, keys, state, now, autopost = {}) {
   if (state.seededAt) return state;

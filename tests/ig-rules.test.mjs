@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { DEFAULTS, laToUtc, dueAt, decide, buildCaption, seed } from '../site/admin/ig-rules.mjs';
+import { DEFAULTS, laToUtc, dueAt, decide, buildCaption, seed, signature, hasTwin } from '../site/admin/ig-rules.mjs';
 
 const R = { title: 'Song', artist: 'creaturethief', date: '2027-01-08', upc: '123' };
 const on = { ...DEFAULTS, enabled: true, releases: {} };
@@ -45,7 +45,9 @@ test('an unconfirmed post is held until the owner resolves it', () => {
   assert.equal(run({ entry, autopost: cfg({ now: iso('2027-01-08', '09:30') }) }).action, 'hold');
   assert.equal(run({ entry, autopost: cfg({ resolve: { action: 'retry', at: iso('2027-01-08', '09:30') } }) }).action, 'post');
   assert.equal(run({ entry, autopost: cfg({ resolve: { action: 'posted', at: iso('2027-01-08', '09:30') } }) }).action, 'ignore');
-  assert.equal(run({ entry, autopost: cfg({ resolve: { action: 'retry', at: iso('2027-01-08', '08:00') } }) }).action, 'hold');
+  assert.equal(run({ entry, autopost: cfg({ resolve: { action: 'retry', at: 'r1' } }) }).action, 'post');
+  // a request is used once, whatever the clocks say
+  assert.equal(run({ entry: { ...entry, usedResolve: '2099-01-01T00:00:00Z' }, autopost: cfg({ resolve: { action: 'retry', at: '2099-01-01T00:00:00Z' } }) }).action, 'hold');
 });
 test('old discovery is ignored, tracked late release is held, Post now lifts it', () => {
   const now = at('2027-01-20', '12:00');
@@ -56,7 +58,7 @@ test('old discovery is ignored, tracked late release is held, Post now lifts it'
 test('three failed attempts hold until Post now is pressed again', () => {
   const entry = { status: 'failed', attempts: 3, at: iso('2027-01-08', '09:00') };
   assert.equal(run({ entry }).action, 'hold');
-  assert.equal(run({ entry, autopost: cfg({ now: iso('2027-01-08', '08:00') }) }).action, 'hold');
+  assert.equal(run({ entry: { ...entry, used: iso('2027-01-08', '08:00') }, autopost: cfg({ now: iso('2027-01-08', '08:00') }) }).action, 'hold');
   assert.equal(run({ entry, autopost: cfg({ now: iso('2027-01-08', '09:30') }) }).action, 'post');
 });
 test('no barcode is held unless Post now', () => {
@@ -76,4 +78,13 @@ test('seed marks the back catalog once and leaves timed releases alone', () => {
   assert.deepEqual(Object.keys(state.posts).sort(), ['upc:1', 'upc:2']);
   assert.ok(state.seededAt);
   assert.equal(seed(list, ['upc:9', 'upc:9', 'upc:9', 'upc:9'], state, at('2027-03-01', '12:00')), state);
+});
+test('a release already posted under another id is held', () => {
+  const posts = { 'id:m-1': { status: 'posted', sig: signature(R) } };
+  assert.equal(hasTwin(posts, 'upc:123', { ...R, title: 'song!' }), true);
+  assert.equal(hasTwin(posts, 'upc:123', { ...R, title: 'Other' }), false);
+  assert.equal(hasTwin(posts, 'id:m-1', R), false);
+  assert.ok(!signature(R).includes('Song'));
+  assert.equal(run({ twin: true }).action, 'hold');
+  assert.equal(run({ twin: true, autopost: cfg({ now: iso('2027-01-08', '09:00') }) }).action, 'post');
 });

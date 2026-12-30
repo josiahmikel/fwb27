@@ -1,5 +1,5 @@
 // Sorts releases into the lists shown on the admin page's Instagram tab.
-import { DEFAULTS, decide, dueAt, laDate, laToUtc } from './ig-rules.mjs';
+import { DEFAULTS, decide, hasTwin, dueAt, laDate, laToUtc } from './ig-rules.mjs';
 
 const bare = (u) => String(u || '').replace(/^0+/, '');
 const keyOf = (r) => (bare(r.upc) ? 'upc:' + bare(r.upc) : 'id:' + r.id);
@@ -14,15 +14,16 @@ export function queueRows({ live, upcoming, autopost, state, now, handles }) {
     seen.add(key);
     const at = r.date || c.now || c.date ? dueAt(r, settings, key) : null;
     const row = { key, title: r.title, artist: r.artist, cover: r.cover, at, live: true, status: entry?.status || '', reason: '' };
-    const resolvedPosted = c.resolve?.action === 'posted' && Date.parse(c.resolve.at) > Date.parse(entry?.at || 0);
+    const resolvedPosted = c.resolve?.action === 'posted' && c.resolve.at !== entry?.usedResolve;
     if (entry?.status === 'posted' || resolvedPosted) { out.posted.push({ ...row, at: Date.parse(entry?.at || c.resolve.at), status: 'posted' }); continue; }
-    const d = decide({ release: r, key, autopost: on, entry, now, handles });
+    if (entry?.status === 'posting' && now - Date.parse(entry.at) < 15 * 60e3) { out.queue.push({ ...row, status: 'posting' }); continue; }
+    const d = decide({ release: r, key, autopost: on, entry, now, handles, twin: hasTwin(state.posts, key, r) });
     const unsure = entry?.status === 'check' || entry?.status === 'posting';
     const waitingToBeMarked = !state.seededAt && !c.now && !c.date && !c.time && (r.date || '') <= laDate(now);
     if (c.skip && !unsure) out.queue.push({ ...row, status: 'skip' });
     else if (waitingToBeMarked || d.action === 'ignore') out.others.push(row);
     else if (d.action === 'hold') out.attention.push({ ...row, reason: d.reason });
-    else out.queue.push({ ...row, reason: entry?.status === 'failed' ? entry.error : '' });
+    else out.queue.push({ ...row, reason: entry?.error || '' });
   }
   for (const r of upcoming) {
     const key = bare(r.upc) ? keyOf(r) : '';

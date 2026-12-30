@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { queueRows } from '../site/admin/ig-rows.mjs';
 import { DEFAULTS, laToUtc } from '../site/admin/ig-rules.mjs';
-import { readRepoJson, withFreshAutopost, saveAutopost } from '../site/admin/instagram.mjs';
+import { readRepoJson, saveOverrides, saveAutopost, isPast } from '../site/admin/instagram.mjs';
 
 const NOW = laToUtc('2027-01-08', '09:00');
 const live = (upc, date, more = {}) => ({ id: 'id' + upc, upc, date, title: 'T' + upc, artist: 'a', cover: 'c.jpg', ...more });
@@ -45,13 +45,22 @@ test('the queue is in time order', () => {
 });
 
 const github = (files) => {
-  const writes = [];
-  const fetch = async (url) => {
+  const writes = [], sha = {};
+  const fetch = async (url, o = {}) => {
     const name = String(url).split('/contents/')[1].split('?')[0];
+    if (o.method === 'PUT') {
+      const b = JSON.parse(o.body);
+      if (b.sha !== String(sha[name] || 0)) return { ok: false, status: 409, json: async () => ({}) };
+      sha[name] = (sha[name] || 0) + 1;
+      files[name] = JSON.parse(Buffer.from(b.content, 'base64').toString());
+      writes.push([name, b.message]);
+      return { ok: true, status: 200, json: async () => ({}) };
+    }
     if (!(name in files)) return { ok: false, status: 404 };
-    return { ok: true, status: 200, json: async () => ({ content: Buffer.from(JSON.stringify(files[name])).toString('base64') }) };
+    const content = Buffer.from(JSON.stringify(files[name])).toString('base64');
+    return { ok: true, status: 200, json: async () => ({ content, sha: String(sha[name] || 0) }) };
   };
-  return { writes, fetch, conn: { repo: 'o/r', token: 't' }, put: async (p, text) => writes.push([p, JSON.parse(text)]) };
+  return { files, writes, fetch, conn: { repo: 'o/r', token: 't' } };
 };
 test('reads a repository file, or the fallback when it does not exist', async () => {
   const g = github({ 'a.json': { n: 'é' } });
@@ -60,12 +69,20 @@ test('reads a repository file, or the fallback when it does not exist', async ()
 });
 test('a release edit keeps the queue settings already on GitHub', async () => {
   const g = github({ 'data/overrides.json': { autopost: { enabled: true } } });
-  const next = await withFreshAutopost({ releases: { x: 1 }, autopost: { enabled: false } }, g.conn, g.fetch);
-  assert.deepEqual(next, { releases: { x: 1 }, autopost: { enabled: true } });
+  await saveOverrides({ releases: { x: 1 }, autopost: { enabled: false } }, 'Admin: edit', g);
+  assert.deepEqual(g.files['data/overrides.json'], { releases: { x: 1 }, autopost: { enabled: true } });
 });
-test('saving the queue changes only the queue settings', async () => {
-  const g = github({ 'data/overrides.json': { releases: { keep: 1 }, autopost: { enabled: false, releases: {} } } });
-  const out = await saveAutopost((a) => { a.enabled = true; }, g);
-  assert.equal(out.enabled, true);
-  assert.deepEqual(g.writes, [['data/overrides.json', { releases: { keep: 1 }, autopost: { enabled: true, releases: {} } }]]);
+test('two quick queue changes are both kept, and release edits survive', async () => {
+  const g = github({ 'data/overrides.json': { releases: { keep: 'é' }, autopost: { releases: {} } } });
+  await Promise.all([saveAutopost((a) => { a.releases.A = { skip: true }; }, g), saveAutopost((a) => { a.releases.B = { skip: true }; }, g)]);
+  assert.deepEqual(g.files['data/overrides.json'], { releases: { keep: 'é' }, autopost: { releases: { A: { skip: true }, B: { skip: true } } } });
+  assert.deepEqual(g.writes[0], ['data/overrides.json', 'Admin: Instagram queue']);
+});
+test('a post time already passed is recognised', () => {
+  assert.equal(isPast('2027-01-08', '08:00', NOW), true);
+  assert.equal(isPast('2027-01-08', '10:00', NOW), false);
+});
+test('a post in progress is not offered for retry', () => {
+  const r = rows({ live: [live('1', '2027-01-08')], state: { seededAt: 'x', posts: { 'upc:1': { status: 'posting', at: new Date(NOW - 60000).toISOString() } } } });
+  assert.deepEqual([keys(r.attention), r.queue[0].status], [[], 'posting']);
 });

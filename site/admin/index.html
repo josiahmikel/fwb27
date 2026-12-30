@@ -347,11 +347,11 @@ async function ghPut(path, contentB64, message, conn) {
   }
 }
 async function persist(next, what) {
-  let text = JSON.stringify(next, null, 2) + '\n';
+  const text = JSON.stringify(next, null, 2) + '\n';
   let local = false;
   try { const r = await fetch('/api/save', { method: 'POST', body: text }); local = r.ok; if (!r.ok && r.status !== 404 && r.status !== 405 && r.status !== 501) throw new Error((await r.json().catch(() => ({}))).error || 'save failed'); } catch (e) { if (!(e instanceof TypeError)) throw e; }
   if (local) { await loadSite(); toast(what + ' · the site is updated.'); return; }
-  if (gh()?.token && gh()?.repo) { next = await (await igModule()).withFreshAutopost(next, gh()); text = JSON.stringify(next, null, 2) + '\n'; await ghPut('data/overrides.json', b64utf8(text), 'Admin: ' + what); ov = next; toast(what + ' · saved to GitHub, the site updates in a minute or two.'); return; }
+  if (gh()?.token && gh()?.repo) { ov = await (await igModule()).saveOverrides(next, 'Admin: ' + what, { conn: gh() }); toast(what + ' · saved to GitHub, the site updates in a minute or two.'); return; }
   throw new Error('Saving needs this page opened from your computer (node scripts/serve.mjs) or GitHub connected under Site.');
 }
 async function uploadCover(file, name) {
@@ -422,7 +422,6 @@ async function panelInstagram() {
     await (await igModule()).panel({
       conn: gh(), drawer, coverSrc, esc, toast, autopost: ov.autopost || {}, handles: handlesNow(),
       releases: allRaw().map(effective).filter((r) => !r.hidden), upcoming: up.upcoming,
-      put: (path, text, message) => ghPut(path, b64utf8(text), message),
       setAutopost: (a) => { ov.autopost = a; }, current: () => ov.autopost || {},
     });
   } catch (e) { toast(e.message, true); }

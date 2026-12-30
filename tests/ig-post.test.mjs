@@ -30,8 +30,8 @@ async function setup({ releases = [REL], autopost = { enabled: true }, releaseEd
     calls.push(['save', current.posts['upc:123']?.status]);
     await put('data/instagram-state.json', current);
   };
-  const go = (o = {}) => runJob({ root, now: NOW, api, save, reachable: async () => true, ...o });
-  return { calls, saved, api, go, state: () => current, count: (n) => calls.filter((c) => c[0] === n).length };
+  const go = (o = {}) => runJob({ root, now: NOW, api, save, reachable: async () => true, liveKeys: async () => new Set(['upc:123']), ...o });
+  return { root, calls, saved, api, go, state: () => current, count: (n) => calls.filter((c) => c[0] === n).length };
 }
 
 test('posts once', async () => {
@@ -70,7 +70,9 @@ test('a processing error counts an attempt', async () => {
 test('an unreachable cover waits without using an attempt', async () => {
   const t = await setup();
   await t.go({ reachable: async () => false });
-  assert.equal(t.calls.length, 0);
+  assert.equal(t.count('container') + t.count('publish'), 0);
+  assert.equal(t.state().posts['upc:123'].status, 'queued');
+  assert.match(t.state().posts['upc:123'].error, /cover/);
 });
 test('an uploaded cover uses the site address, and edits apply', async () => {
   const t = await setup({ releaseEdits: { 'upc:123': { cover: 'covers/x.jpg', title: 'Renamed' } } });
@@ -115,4 +117,24 @@ test('saved results hold no titles or artists', async () => {
   await t.go();
   const text = JSON.stringify(t.saved);
   assert.ok(!text.includes('Secret Song') && !text.includes('Hidden Artist'));
+});
+test('a release not yet on the public site waits', async () => {
+  const t = await setup();
+  await t.go({ liveKeys: async () => new Set() });
+  assert.equal(t.calls.length, 0);
+});
+test('a barcode arriving later does not post the release again', async () => {
+  const t = await setup({ releases: [{ ...REL, upc: '' }], releaseEdits: {}, autopost: { enabled: true, releases: { 'id:a1': { now: '2027-01-08T17:00:00Z' } } } });
+  await t.go({ liveKeys: async () => new Set(['id:a1']) });
+  assert.equal(t.count('publish'), 1);
+  await fs.writeFile(path.join(t.root, 'site/data/releases.json'), JSON.stringify({ releases: [REL] }));
+  await t.go();
+  assert.equal(t.count('publish'), 1);
+});
+test('Skip pressed while the image is processing stops the post', async () => {
+  const t = await setup();
+  t.api.waitReady = async () => { await fs.writeFile(path.join(t.root, 'data/overrides.json'), JSON.stringify({ autopost: { enabled: true, releases: { 'upc:123': { skip: true } } } })); };
+  await t.go();
+  assert.equal(t.count('publish'), 0);
+  assert.equal(t.state().posts['upc:123'], undefined);
 });
