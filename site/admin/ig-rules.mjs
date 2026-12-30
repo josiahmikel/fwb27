@@ -49,6 +49,13 @@ export function hasTwin(posts, key, release) {
   return Object.entries(posts || {}).some(([k, e]) => k !== key && e.sig === sig && ['posted', 'posting', 'check'].includes(e.status));
 }
 
+// Where the framed picture for a cover lives on the site. A fingerprint, so the name says nothing about the release.
+export function framePath(cover) {
+  let h = 0x811c9dc5;
+  for (const ch of String(cover).replace(/^\/+/, '')) h = Math.imul(h ^ ch.codePointAt(0), 0x01000193) >>> 0;
+  return 'ig/' + h.toString(16) + '.jpg';
+}
+
 const out = (action, reason) => (reason ? { action, reason } : { action });
 
 export function decide({ release, key, autopost, entry, now, handles, twin }) {

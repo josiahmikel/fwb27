@@ -4,7 +4,7 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { runJob } from '../scripts/instagram-post.mjs';
-import { laToUtc } from '../site/admin/ig-rules.mjs';
+import { laToUtc, framePath } from '../site/admin/ig-rules.mjs';
 
 const NOW = laToUtc('2027-01-08', '10:00');
 const REL = { id: 'a1', title: 'Secret Song', artist: 'Hidden Artist', date: '2027-01-08', upc: '0123', cover: 'https://img.example/a.jpg' };
@@ -78,7 +78,7 @@ test('an uploaded cover uses the site address, and edits apply', async () => {
   const t = await setup({ releaseEdits: { 'upc:123': { cover: 'covers/x.jpg', title: 'Renamed' } } });
   await t.go();
   const c = t.calls.find((x) => x[0] === 'container');
-  assert.equal(c[1], 'https://friendswithbears.com/covers/x.jpg');
+  assert.equal(c[1], 'https://friendswithbears.com/' + framePath('covers/x.jpg'));
   assert.match(c[2], /^Renamed by Hidden Artist/);
 });
 test('a hidden release is not posted', async () => {

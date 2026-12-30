@@ -116,6 +116,7 @@ export async function panel(ctx) {
       .ig .post { background: #fff; border-radius: 14px; overflow: hidden; box-shadow: 0 0 0 .5px rgba(0,0,0,.1); }
       .ig .who { display: flex; gap: 10px; align-items: center; padding: 10px 14px; font-size: 14px; }
       .ig .dot { width: 30px; height: 30px; border-radius: 50%; background: #d8d8de; }
+      .ig .post img { aspect-ratio: 4 / 5; object-fit: contain; background: #fff; padding: 0 3.7%; box-sizing: border-box; }
       .ig .cap { padding: 12px 14px 16px; font-size: 14px; white-space: pre-wrap; overflow-wrap: anywhere; }
       .ig .edit { padding: 0 2px 12px; } .ig .names { padding: 0 2px 4px; } .ig .acts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; align-items: center; }
       .ig .acts .field { flex: 1 1 140px; min-width: 0; height: 34px; font-size: 13px; padding: 0 8px; }

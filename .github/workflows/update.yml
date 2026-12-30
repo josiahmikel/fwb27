@@ -41,6 +41,10 @@ jobs:
           SPOTIFY_CLIENT_SECRET: ${{ secrets.SPOTIFY_CLIENT_SECRET }}
           ODESLI_API_KEY: ${{ secrets.ODESLI_API_KEY }}
         run: node scripts/update.mjs
+      - name: Make Instagram pictures
+        if: steps.due.outputs.run == 'true'
+        continue-on-error: true   # never hold back the site; posting waits until the picture exists
+        run: node scripts/instagram-frames.mjs
       - name: Save changes
         if: steps.due.outputs.run == 'true'
         run: |

@@ -7,7 +7,7 @@ import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { loadOverrides, applyOverrides, applySite, releaseKey, bare } from './overrides.mjs';
 import { DEFAULT_INSTAGRAM } from './render.mjs';
-import { DEFAULTS, decide, seed, buildCaption, signature, hasTwin } from '../site/admin/ig-rules.mjs';
+import { DEFAULTS, decide, seed, buildCaption, signature, hasTwin, framePath } from '../site/admin/ig-rules.mjs';
 import { makeApi } from './instagram/api.mjs';
 import { seal, open } from './instagram/token.mjs';
 
@@ -58,7 +58,7 @@ export async function runJob({ root, now = Date.now(), api, save, reachable, liv
     if (d.action !== 'post' || !release.cover) continue;
     live ||= await liveKeys(siteUrl);
     if (!live.has(key)) continue;   // not deployed to the public site yet
-    const image = new URL(release.cover, siteUrl).href;
+    const image = new URL(framePath(release.cover), siteUrl).href;
     if (!(await reachable(image))) {   // e.g. a cover uploaded moments ago: try again next run, and say so
       const error = 'The cover cannot be downloaded.';
       if (!dryRun && entry?.error !== error) {
