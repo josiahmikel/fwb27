@@ -1,6 +1,6 @@
 // The admin page's Instagram tab, and the GitHub reading/writing it needs.
-import { queueRows } from './ig-rows.mjs';
-import { DEFAULTS, laDate, isPast } from './ig-rules.mjs';
+import { queueRows, allPosts, pickPost } from './ig-rows.mjs';
+import { DEFAULTS, laDate, isPast, buildCaption } from './ig-rules.mjs';
 
 export { isPast };
 const FILE = 'data/overrides.json';
@@ -47,6 +47,8 @@ export async function saveAutopost(mutate, deps) {
 const laTime = (ms) => new Date(ms).toLocaleTimeString('en-GB', { timeZone: 'America/Los_Angeles', hour: '2-digit', minute: '2-digit' });
 const laWhen = (ms) => new Date(ms).toLocaleString('en-US', { timeZone: 'America/Los_Angeles', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
 
+let selected = '';   // the post being previewed; kept across saves
+
 export async function panel(ctx) {
   const { conn, show, coverSrc, esc, toast } = ctx;
   let autopost = ctx.autopost, state = { seededAt: null, posts: {} }, connected = false;
@@ -64,30 +66,49 @@ export async function panel(ctx) {
   const lists = queueRows({ live: ctx.releases, upcoming: ctx.upcoming, autopost: settings, state, now: Date.now(), handles: ctx.handles });
   const off = canEdit ? '' : 'disabled';
   const noPost = canEdit && connected ? '' : 'disabled';
-  const thumb = (r) => (r.cover ? `<img src="${esc(coverSrc(r.cover))}" alt="">` : '<div class="none">No artwork</div>');
-  const item = (r, controls) => `<article data-key="${esc(r.key)}">${thumb(r)}
-    <b>${esc(r.title)}</b><span class="note">${esc(r.artist)}${r.live ? '' : ' · not out yet'}</span>${r.reason ? `<span class="note">${esc(r.reason)}</span>` : ''}
-    <div class="acts">${controls}</div></article>`;
+  const posts = allPosts(lists);
+  const picture = (r) => (r.cover ? `<img src="${esc(coverSrc(r.cover))}" alt="">` : '<div class="none">No artwork</div>');
+  const badge = (r) => (r.group === 'attention' ? 'Needs attention' : r.group === 'posted' ? 'Posted ' + laWhen(r.at) : r.group === 'others' ? 'Not queued'
+    : r.status === 'skip' ? 'Skipped' : r.status === 'posting' ? 'Posting now…' : r.at ? laWhen(r.at) : 'No date');
+  const tile = (r) => `<button type="button" class="tile" data-id="${esc(r.id)}" aria-pressed="false">${picture(r)}<b>${esc(r.title)}</b><span class="note">${esc(r.artist)}</span><span class="badge ${r.group}">${esc(badge(r))}</span></button>`;
   const btn = (act, label, disabled = off) => `<button class="btn small" type="button" data-ig-act="${act}" ${disabled}>${label}</button>`;
-  const queued = (r) => item(r, !r.key ? '' : r.status === 'posting' ? '<span class="note">Posting now…</span>' : `<input class="field" type="date" data-ig-date value="${r.at ? laDate(r.at) : ''}"  ${off}>
-    <input class="field" type="time" data-ig-time value="${r.at ? laTime(r.at) : settings.defaultTime}"  ${off}>
-    ${btn('time', 'Save time')}
-    ${r.status === 'skip' ? '<span class="note">Skipped</span>' + btn('unskip', 'Put back') : btn('skip', 'Skip') + btn('now', 'Post now', r.live ? noPost : 'disabled')}`);
-  const attention = (r) => item(r, /Check Instagram/.test(r.reason) ? btn('posted', 'It posted') + btn('again', 'Post again', noPost) : btn('now', 'Post now', noPost) + btn('skip', 'Skip'));
-  const section = (title, list, draw, empty) => `<h3>${title}</h3>${list.length ? `<div class="cards">${list.map(draw).join('')}</div>` : `<p class="note">${empty}</p>`}`;
+  const controls = (r) => {
+    if (r.group === 'posted') return `<span class="note">Posted ${laWhen(r.at)}</span>`;
+    if (r.group === 'others') return btn('other', 'Post now', noPost);
+    if (r.group === 'attention') return /Check Instagram/.test(r.reason) ? btn('posted', 'It posted') + btn('again', 'Post again', noPost) : btn('now', 'Post now', noPost) + btn('skip', 'Skip');
+    if (!r.key) return '';
+    if (r.status === 'posting') return '<span class="note">Posting now…</span>';
+    return `<input class="field" type="date" data-ig-date value="${r.at ? laDate(r.at) : ''}" ${off}><input class="field" type="time" data-ig-time value="${r.at ? laTime(r.at) : settings.defaultTime}" ${off}>
+      ${btn('time', 'Save time')}${r.status === 'skip' ? '<span class="note">Skipped</span>' + btn('unskip', 'Put back') : btn('skip', 'Skip') + btn('now', 'Post now', r.live ? noPost : 'disabled')}`;
+  };
+  // how it will look on Instagram: account, cover, caption
+  const preview = (r) => `<div class="post" data-key="${esc(r.key)}">
+      <div class="who"><span class="dot"></span><b>${esc(ctx.account)}</b></div>${picture(r)}
+      <p class="cap"><b>${esc(ctx.account)}</b> <span id="ig-cap"></span></p></div>
+    <div class="edit" data-key="${esc(r.key)}">${r.reason ? `<p class="note">${esc(r.reason)}</p>` : ''}${r.live ? '' : '<p class="note">Not out yet.</p>'}<div class="acts">${controls(r)}</div></div>`;
 
   const shown = show(`<div class="ig">
     <style>
-      .ig { padding: 8px 4px 40px; } .ig h3 { margin: 28px 0 12px; font-size: 15px; }
+      .ig { padding: 8px 4px 40px; }
       .ig .settings { display: flex; flex-wrap: wrap; gap: 14px; align-items: flex-end; padding: 16px; border-radius: 14px; background: #fff; }
       .ig .settings label { display: grid; gap: 4px; font-size: 12px; color: var(--ink2); }
       .ig .settings textarea { height: 38px; padding: 8px 13px; resize: vertical; } .ig .settings .wide { flex: 1; min-width: 220px; }
       .ig .settings .switch { display: inline-flex; height: 38px; align-items: center; color: var(--ink); font-size: 14px; }
-      .ig .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 24px 18px; }
-      .ig article { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
-      .ig article img, .ig article .none { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 10px; background: rgba(0,0,0,.055); display: grid; place-items: center; margin-bottom: 6px; }
-      .ig .acts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; align-items: center; }
-      .ig .acts .field { flex: 1 1 100%; min-width: 0; height: 34px; font-size: 13px; padding: 0 8px; }
+      .ig .split { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 24px; margin-top: 20px; align-items: start; }
+      .ig .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 18px 12px; }
+      .ig .tile { display: flex; flex-direction: column; gap: 2px; min-width: 0; text-align: left; border: 0; background: none; padding: 6px; border-radius: 12px; cursor: pointer; }
+      .ig .tile[aria-pressed="true"] { background: #fff; box-shadow: 0 0 0 2px var(--accent); }
+      .ig img, .ig .none { width: 100%; aspect-ratio: 1; object-fit: cover; background: rgba(0,0,0,.055); display: grid; place-items: center; }
+      .ig .tile img, .ig .tile .none { border-radius: 8px; margin-bottom: 4px; }
+      .ig .badge { font-size: 12px; color: var(--ink2); } .ig .badge.attention { color: #c0392b; }
+      .ig .side { position: sticky; top: 12px; }
+      .ig .post { background: #fff; border-radius: 14px; overflow: hidden; box-shadow: 0 0 0 .5px rgba(0,0,0,.1); }
+      .ig .who { display: flex; gap: 10px; align-items: center; padding: 10px 14px; font-size: 14px; }
+      .ig .dot { width: 30px; height: 30px; border-radius: 50%; background: #d8d8de; }
+      .ig .cap { padding: 12px 14px 16px; font-size: 14px; white-space: pre-wrap; overflow-wrap: anywhere; }
+      .ig .edit { padding: 12px 2px; } .ig .acts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; align-items: center; }
+      .ig .acts .field { flex: 1 1 140px; min-width: 0; height: 34px; font-size: 13px; padding: 0 8px; }
+      @media (max-width: 800px) { .ig .split { grid-template-columns: 1fr; } .ig .side { position: static; order: -1; } }
     </style>
     ${canEdit ? '' : '<p class="note" style="margin-bottom:12px">View only. Connect GitHub under More to change the queue.</p>'}
     ${canEdit && !connected ? '<p class="note" style="margin-bottom:12px">Instagram is not connected yet.</p>' : ''}
@@ -95,10 +116,7 @@ export async function panel(ctx) {
       <label>Default time (Pacific)<input class="field" type="time" id="ig-time" value="${esc(settings.defaultTime)}" ${off}></label>
       <label class="wide">Post caption<textarea class="field" id="ig-caption" rows="1" ${off}>${esc(settings.caption)}</textarea></label>
       <button class="btn primary" id="ig-save" type="button" ${off}>Save</button></div>
-    ${lists.attention.length ? section('Needs attention', lists.attention, attention, '') : ''}
-    ${section('Queue', lists.queue, queued, 'Nothing waiting.')}
-    ${section('Posted', lists.posted, (r) => item(r, `<span class="note">${laWhen(r.at)}</span>`), 'Nothing posted yet.')}
-    ${lists.others.length ? `<h3>Post another release</h3><div style="display:flex;gap:8px;max-width:520px"><select class="field" id="ig-other">${lists.others.map((r) => `<option value="${esc(r.key)}">${esc(r.title)} · ${esc(r.artist)}</option>`).join('')}</select>${btn('other', 'Post now', noPost)}</div>` : ''}</div>`);
+    <div class="split"><div class="cards">${posts.map(tile).join('') || '<p class="note">No releases yet.</p>'}</div><div class="side"></div></div></div>`);
   if (!shown) return;
 
   const save = async (mutate, done) => {
@@ -117,8 +135,8 @@ export async function panel(ctx) {
     if (enabled && !settings.enabled && !confirm('Turn on auto-post? New releases will be posted to Instagram without asking.')) return;
     save((a) => Object.assign(a, { enabled, defaultTime, caption }), 'Saved.');
   };
-  document.querySelectorAll('#view [data-ig-act]').forEach((b) => (b.onclick = () => {
-    const act = b.dataset.igAct, key = act === 'other' ? q('#ig-other').value : b.closest('[data-key]').dataset.key, at = new Date().toISOString();
+  const act_ = (b) => {
+    const act = b.dataset.igAct, key = b.closest('[data-key]').dataset.key, at = new Date().toISOString();
     if ((act === 'now' || act === 'again' || act === 'other') && !confirm('Post this cover to Instagram now? It will be public.')) return;
     if (act === 'time') {
       const row = b.closest('[data-key]'), date = q('[data-ig-date]', row).value, time = q('[data-ig-time]', row).value;
@@ -131,5 +149,20 @@ export async function panel(ctx) {
     else if (act === 'posted') save(change(key, { resolve: { action: 'posted', at } }), 'Marked as posted.');
     else if (act === 'again') save(change(key, { resolve: { action: 'retry', at }, skip: null }), 'It will post in a few minutes.');
     else save(change(key, { now: at, skip: null }), 'It will post in a few minutes.');
-  }));
+  };
+
+  const draw = () => {
+    const post = pickPost(posts, selected);
+    if (!post) return;
+    selected = post.id;
+    document.querySelectorAll('#view .tile').forEach((t) => t.setAttribute('aria-pressed', String(t.dataset.id === post.id)));
+    q('#view .side').innerHTML = preview(post);
+    caption(post);
+    document.querySelectorAll('#view [data-ig-act]').forEach((b) => (b.onclick = () => act_(b)));
+  };
+  // follows the caption box as you type
+  const caption = (post) => { q('#ig-cap').textContent = buildCaption(q('#ig-caption').value.trim() || DEFAULTS.caption, post, ctx.handles); };
+  q('#ig-caption').oninput = () => { const post = pickPost(posts, selected); if (post) caption(post); };
+  document.querySelectorAll('#view .tile').forEach((t) => (t.onclick = () => { selected = t.dataset.id; draw(); }));
+  draw();
 }

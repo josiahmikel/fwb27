@@ -420,6 +420,7 @@ async function panelInstagram() {
     await (await igModule()).panel({
       conn: gh(), coverSrc, esc, toast, autopost: ov.autopost || {}, handles: handlesNow(),
       show: (html) => { if (page !== 'instagram') return false; $('view').innerHTML = html; return true; },
+      account: (ov.site?.instagramUrl || 'https://www.instagram.com/friendswbears/').replace(/\/+$/, '').split('/').pop(),
       releases: allRaw().map(effective).filter((r) => !r.hidden), upcoming: up.upcoming,
       setAutopost: (a) => { ov.autopost = a; }, current: () => ov.autopost || {},
     });

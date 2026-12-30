@@ -39,3 +39,8 @@ export function queueRows({ live, upcoming, autopost, state, now, handles }) {
   out.posted.sort((a, b) => b.at - a.at);
   return out;
 }
+
+// One list for the grid. A delivered release without a barcode has no key, so it gets an id of its own.
+export const allPosts = (lists) => ['attention', 'queue', 'posted', 'others'].flatMap((group) => lists[group].map((r) => ({ ...r, group })))
+  .map((r) => ({ ...r, id: r.key || `pending:${r.title}:${r.at}` }));
+export const pickPost = (posts, id) => posts.find((p) => p.id === id) || posts[0];

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { queueRows } from '../site/admin/ig-rows.mjs';
+import { queueRows, allPosts, pickPost } from '../site/admin/ig-rows.mjs';
 import { DEFAULTS, laToUtc } from '../site/admin/ig-rules.mjs';
 import { readRepoJson, saveOverrides, saveAutopost, isPast } from '../site/admin/instagram.mjs';
 
@@ -85,4 +85,17 @@ test('a post time already passed is recognised', () => {
 test('a post in progress is not offered for retry', () => {
   const r = rows({ live: [live('1', '2027-01-08')], state: { seededAt: 'x', posts: { 'upc:1': { status: 'posting', at: new Date(NOW - 60000).toISOString() } } } });
   assert.deepEqual([keys(r.attention), r.queue[0].status], [[], 'posting']);
+});
+test('every post is in one list, most urgent first, each selectable', () => {
+  const r = rows({
+    live: [live('1', '2027-01-08'), live('2', '2027-01-08'), live('3', '2027-01-08'), live('4', '2026-05-01')],
+    upcoming: [{ releaseDate: '2027-02-01', title: 'No code', artists: [] }],
+    state: { seededAt: 'x', posts: { 'upc:1': { status: 'posted', at: '2027-01-07T00:00:00Z' }, 'upc:2': { status: 'check', at: '2027-01-07T00:00:00Z' } } },
+  });
+  const all = allPosts(r);
+  assert.deepEqual(all.map((p) => p.group), ['attention', 'queue', 'queue', 'posted', 'others']);
+  assert.equal(new Set(all.map((p) => p.id)).size, 5);
+  assert.equal(pickPost(all, 'upc:1').key, 'upc:1');
+  assert.equal(pickPost(all, 'gone').id, all[0].id);
+  assert.equal(pickPost([], 'x'), undefined);
 });
