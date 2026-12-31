@@ -1,5 +1,6 @@
 // The admin page's Instagram tab, and the GitHub reading/writing it needs.
 import { queueRows, allPosts } from './ig-rows.mjs';
+import { cropPlan, SHAPES } from './ig-crop.mjs';
 import { monthGrid, shiftMonth, entries, moveEntry } from './ig-calendar.mjs';
 import { DEFAULTS, laDate, isPast, buildCaption, artistNames } from './ig-rules.mjs';
 
@@ -139,7 +140,7 @@ const STYLE = `<style>
   .ig .day .chip-post:not(.solo) { flex: none; flex-direction: row; gap: 6px; }
   .ig .day .chip-post:not(.solo) img, .ig .day .chip-post:not(.solo) .nopic { width: 30px; flex: none; }
   .ig .tray { display: flex; flex-wrap: wrap; gap: 6px; }
-  .ig .side { position: fixed; top: 0; right: 0; bottom: 0; width: min(var(--panel), 100%); z-index: 15; overflow-y: auto; padding: 18px 20px 30px; background: var(--surface); border-left: 1px solid var(--line); display: grid; align-content: start; gap: 12px; }
+  .ig .side { position: fixed; top: 0; right: 0; bottom: 0; width: min(var(--panel), 100%); z-index: 15; overflow-y: auto; padding: 18px 20px 30px; background: var(--surface); border-left: 1px solid var(--line); display: grid; align-content: start; grid-auto-rows: max-content; gap: 12px; }
   .ig .side[hidden] { display: none; }
   .ig .sh { display: flex; align-items: center; gap: 8px; min-width: 0; }
   .ig .sh b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
@@ -147,7 +148,8 @@ const STYLE = `<style>
   .ig .post { border-radius: 12px; overflow: hidden; background: #000; }
   .ig .who { display: flex; gap: 10px; align-items: center; padding: 9px 12px; font-size: 14px; }
   .ig .dot { width: 26px; height: 26px; border-radius: 50%; background: #3a3a3c; object-fit: cover; }
-  .ig .shot img, .ig .shot .nopic { display: block; width: 100%; height: auto; aspect-ratio: 1; object-fit: cover; border-radius: 0; }
+  .ig .shot img, .ig .shot .nopic { display: block; width: 100%; height: auto; border-radius: 0; }
+  .ig .shot .nopic, .ig .shot img:not([src]) { aspect-ratio: 1; }
   .ig .f { display: grid; gap: 4px; font-size: 12px; color: var(--ink2); min-width: 0; }
   .ig .f .field { flex: none; width: 100%; }
   .ig .two { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
@@ -180,12 +182,12 @@ const KIND = { auto: 'Auto', yours: 'Yours', live: 'Posted' };
 const longDate = (d) => new Date(d + 'T12:00:00Z').toLocaleDateString('en-US', { timeZone: 'UTC', weekday: 'short', month: 'short', day: 'numeric' });
 const randomId = () => Array.from(crypto.getRandomValues(new Uint8Array(8)), (b) => b.toString(16).padStart(2, '0')).join('');
 
-// any picture becomes a 1080 square, cropped from the centre
-async function squarePicture(file) {
+// an upload is resized for Instagram, keeping its own shape unless another is picked
+async function preparePicture(file, shape) {
   const img = await createImageBitmap(file);
-  const side = Math.min(img.width, img.height), c = document.createElement('canvas');
-  c.width = c.height = 1080;
-  c.getContext('2d').drawImage(img, (img.width - side) / 2, (img.height - side) / 2, side, side, 0, 0, 1080, 1080);
+  const p = cropPlan(img.width, img.height, shape), c = document.createElement('canvas');
+  c.width = p.width; c.height = p.height;
+  c.getContext('2d').drawImage(img, p.sx, p.sy, p.sw, p.sh, 0, 0, p.width, p.height);
   let data;
   for (const quality of [.92, .82, .7, .55]) { data = c.toDataURL('image/jpeg', quality); if (data.length < 800000) break; }
   return { url: data, bytes: Uint8Array.from(atob(data.split(',')[1]), (x) => x.charCodeAt(0)) };
@@ -310,7 +312,8 @@ export async function panel(ctx) {
       <p class="note">${STATUS[e.status]}${e.reason ? ' · ' + esc(e.reason) : ''}${!own && !e.live ? ' · Not out yet' : ''}</p>
       <div class="post"><div class="who"><img class="dot" src="ig-avatar.jpg" alt=""><b>${esc(ctx.account)}</b></div>
         <div class="shot">${isNew ? '<img id="ig-shot" alt="">' : thumb(e).replace('<img ', '<img id="ig-shot" ')}</div></div>
-      ${lockedEdit ? '' : `<label class="f">Picture<input type="file" accept="image/*" id="ig-file" ${mineDis}></label>`}
+      ${lockedEdit ? '' : `<label class="f">Picture<input type="file" accept="image/*" id="ig-file" ${mineDis}></label>
+      <label class="f" id="ig-crop-row" ${draft.file ? '' : 'hidden'}>Crop<select class="field" id="ig-crop">${Object.entries(SHAPES).map(([k, v]) => `<option value="${k}" ${k === (draft.shape || 'original') ? 'selected' : ''}>${v}</option>`).join('')}</select></label>`}
       <label class="f">Caption<textarea class="field" id="ig-text" rows="4" ${mineDis}>${esc(e.caption ?? (release ? buildCaption(settings.caption, release, ctx.handles) : ''))}</textarea></label>
       <div class="two"><label class="f">Date<input class="field" type="date" id="ig-date" value="${e.date}" ${dis}></label><label class="f">Time (Pacific)<input class="field" type="time" id="ig-at" value="${e.time}" ${dis}></label></div>
       ${release ? artistNames(release.artist).map((n) => `<label class="f">${esc(n)} on Instagram<input class="field" data-handle="${esc(n.toLowerCase())}" value="${esc(ctx.handles[n.toLowerCase()] || '')}" placeholder="username, without @" autocapitalize="off" spellcheck="false" ${off}></label>`).join('') : ''}
@@ -320,11 +323,17 @@ export async function panel(ctx) {
         ${isNew || e.status === 'posting' ? '' : btn('delete', 'Delete', 'danger', !canEdit || (own ? locked : !e.key) ? 'disabled' : '')}</div>`;
     fill();
     const file = q('#ig-file');
-    if (file) file.onchange = async () => {
-      if (!file.files[0]) return;
-      try { draft.chosen = await squarePicture(file.files[0]); const shot = q('#ig-shot'); shot.removeAttribute('data-pic'); shot.src = draft.chosen.url; }
-      catch { toast('That file is not a picture this browser can read.', true); }
+    const prepare = async () => {
+      try {
+        draft.chosen = await preparePicture(draft.file, draft.shape);
+        const shot = q('#ig-shot'); shot.removeAttribute('data-pic'); shot.src = draft.chosen.url;
+      } catch { draft.file = null; toast('That file is not a picture this browser can read.', true); }
+      q('#ig-crop-row').hidden = !draft.file;
     };
+    if (file) {
+      file.onchange = () => { if (file.files[0]) { draft.file = file.files[0]; prepare(); } };
+      q('#ig-crop').onchange = (ev) => { draft.shape = ev.target.value; prepare(); };
+    }
 
     // saves everything in the panel; returns the post's id, or null if something is missing
     const saveAll = async () => {
@@ -374,7 +383,7 @@ export async function panel(ctx) {
         await saveAll(); saved();   // what is on screen is what goes out
         await mark('retry');
       }, 'It will try again shortly.'),
-      original: () => run(async () => { await setPlanner((p) => { delete p.replaced[e.key]; }); delete draft.fields['ig-text']; draft.chosen = null; }, 'Back to the release’s own cover and caption.'),
+      original: () => run(async () => { await setPlanner((p) => { delete p.replaced[e.key]; }); delete draft.fields['ig-text']; draft.chosen = null; draft.file = null; }, 'Back to the release’s own cover and caption.'),
       delete: () => confirm(e.status === 'posted' ? 'Delete this from the calendar? It stays on Instagram.' : 'Delete this post from the calendar? It will not be posted.') && run(async () => {
         if (own) await setPlanner((p) => { delete p.posts[e.key]; });
         else {
