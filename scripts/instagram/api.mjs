@@ -31,6 +31,9 @@ export function makeApi({ token, fetch = globalThis.fetch, sleep = (ms) => new P
   return {
     account,
     userId,
+    // the latest posts on the profile, however they were made
+    recent: async () => ((await call(`${HOST}/${VERSION}/${await userId()}/media?fields=id,caption,media_type,media_url,thumbnail_url,permalink,timestamp&limit=30`)).data || [])
+      .map((m) => ({ id: m.id, caption: m.caption || '', image: (m.media_type === 'VIDEO' ? m.thumbnail_url : m.media_url) || '', url: m.permalink, at: new Date(m.timestamp).toISOString() })),
     createContainer: async (imageUrl, caption) => (await call(`${HOST}/${VERSION}/${await userId()}/media`, { image_url: imageUrl, caption })).id,
     async waitReady(id) {
       for (let i = 0; i < 30; i++) {

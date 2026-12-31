@@ -8,13 +8,15 @@ import { fileURLToPath } from 'node:url';
 import { loadOverrides, applyOverrides, applySite, releaseKey, bare } from './overrides.mjs';
 import { DEFAULT_INSTAGRAM } from './render.mjs';
 import { DEFAULTS, decide, seed, buildCaption, signature, hasTwin, framePath, decideOwn } from '../site/admin/ig-rules.mjs';
-import { unlock, unlockBytes } from '../site/admin/ig-crypto.mjs';
+import { lock, unlock, unlockBytes } from '../site/admin/ig-crypto.mjs';
 import { makeApi } from './instagram/api.mjs';
 import { seal, open } from './instagram/token.mjs';
 
 const STATE = 'data/instagram-state.json';
 const TOKEN = 'data/instagram-token.enc.json';
 const PLANNER = 'data/planner.enc.json';
+const FEED = 'data/ig-feed.enc.json';
+const FEED_STALE = 12 * 36e5;   // Instagram's picture links stop working after a few days
 const EARLY = 30 * 60e3;   // an own picture goes up this long before its time, so the post is on time
 
 // the owner's posts and replacements; locked means they exist but cannot be read here
@@ -200,6 +202,17 @@ export async function runJob({ root, now = Date.now(), api, save, reachable, liv
   return result;
 }
 
+// what is on the profile, saved for the admin calendar. Locked: a post deleted on Instagram must not stay readable in the history.
+export async function syncFeed({ root, now = Date.now(), api, password, publishFile }) {
+  if (!password) return;
+  const posts = await api.recent();
+  const old = await readJson(path.join(root, FEED), null).then((f) => f && unlock(f, password)).catch(() => null);
+  const key = (list) => JSON.stringify(list.map((p) => [p.id, p.caption]));
+  if (old && key(old.posts) === key(posts) && now - Date.parse(old.fetchedAt) < FEED_STALE) return;
+  await fs.writeFile(path.join(root, FEED), JSON.stringify(await lock({ fetchedAt: new Date(now).toISOString(), posts }, password)) + '\n');
+  await publishFile(FEED);
+}
+
 async function main() {
   const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
   const dryRun = process.argv.includes('--dry-run') || process.env.DRY_RUN === 'true';
@@ -248,6 +261,10 @@ async function main() {
   console.log(`${dryRun ? 'Would post' : 'Posted'}: ${result.posted.join(', ') || 'nothing'}`);
   if (result.held.length) console.log(`Waiting for you on the admin page: ${result.held.join(', ')}`);
   if (result.failed.length) { console.log(`Failed: ${result.failed.join(', ')}`); process.exitCode = 1; }
+  if (!dryRun) {
+    try { await syncFeed({ root, api, password: process.env.ADMIN_PASSWORD, publishFile: (file) => push(file, 'Instagram: feed') }); }
+    catch (e) { console.log('Could not read the Instagram feed: ' + e.message); }
+  }
 
 }
 

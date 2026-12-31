@@ -1,0 +1,57 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+import { makeApi } from '../scripts/instagram/api.mjs';
+import { syncFeed } from '../scripts/instagram-post.mjs';
+import { unlock } from '../site/admin/ig-crypto.mjs';
+import { entries } from '../site/admin/ig-calendar.mjs';
+
+const NOW = Date.parse('2027-01-08T20:00:00Z'), HOUR = 36e5, FILE = 'data/ig-feed.enc.json';
+const POST = { id: '1', caption: 'Secret words', image: 'https://cdn.example/1.jpg', url: 'https://instagram.com/p/a/', at: '2027-01-07T20:00:00.000Z' };
+
+test('recent posts come back in one shape, videos with their still', async () => {
+  const fetch = async (url) => new Response(JSON.stringify(url.includes('assigned') ? { data: [{ id: '9', username: 'x' }] } : { data: [
+    { id: '1', caption: 'Hi', media_type: 'IMAGE', media_url: 'https://cdn/1.jpg', permalink: 'https://ig/p/1', timestamp: '2027-01-07T20:00:00+0000' },
+    { id: '2', media_type: 'VIDEO', media_url: 'https://cdn/2.mp4', thumbnail_url: 'https://cdn/2.jpg', permalink: 'https://ig/p/2', timestamp: '2027-01-06T20:00:00+0000' },
+  ] }));
+  assert.deepEqual(await makeApi({ token: 't', fetch }).recent(), [
+    { id: '1', caption: 'Hi', image: 'https://cdn/1.jpg', url: 'https://ig/p/1', at: '2027-01-07T20:00:00.000Z' },
+    { id: '2', caption: '', image: 'https://cdn/2.jpg', url: 'https://ig/p/2', at: '2027-01-06T20:00:00.000Z' },
+  ]);
+});
+
+test('the feed is saved locked, and rewritten only when it changes or its links get old', async () => {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), 'igf-'));
+  await fs.mkdir(path.join(root, 'data'));
+  let posts = [POST];
+  const saved = [], go = (now) => syncFeed({ root, now, password: 'pw', api: { recent: async () => posts }, publishFile: async (f) => saved.push(f) });
+  await go(NOW);
+  const text = await fs.readFile(path.join(root, FILE), 'utf8');
+  assert.ok(!text.includes('Secret'));
+  assert.deepEqual((await unlock(JSON.parse(text), 'pw')).posts, [POST]);
+  posts = [{ ...POST, image: 'https://cdn.example/new-signature.jpg' }];
+  await go(NOW + HOUR);
+  assert.equal(saved.length, 1);
+  await go(NOW + 13 * HOUR);
+  assert.equal(saved.length, 2);
+  posts = [];
+  await go(NOW + 14 * HOUR);
+  assert.deepEqual(saved, [FILE, FILE, FILE]);
+});
+
+test('without the admin password nothing is fetched or written', async () => {
+  let asked = false;
+  await syncFeed({ root: '/nonexistent', now: NOW, password: '', api: { recent: async () => { asked = true; return []; } }, publishFile: async () => {} });
+  assert.equal(asked, false);
+});
+
+test('real posts show on their day, replacing the planner copy of the same post', () => {
+  const row = { id: 'upc:1', key: 'upc:1', title: 'Song', artist: 'A', cover: 'c', live: true, group: 'posted', status: 'posted', reason: '', at: NOW };
+  const list = entries({ releaseRows: [row], planner: { posts: {}, replaced: {} }, state: { posts: { 'upc:1': { status: 'posted', mediaId: '1' } } }, now: NOW, feed: [POST, { ...POST, id: '2', caption: '' }] });
+  assert.deepEqual(list.map((e) => [e.id, e.source, e.status, e.date, e.draggable, e.title]), [
+    ['ig:1', 'instagram', 'posted', '2027-01-07', false, 'Secret words'],
+    ['ig:2', 'instagram', 'posted', '2027-01-07', false, 'Instagram post'],
+  ]);
+});

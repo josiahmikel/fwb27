@@ -17,7 +17,7 @@ export function shiftMonth(month, by) {
 
 export const laTime = (ms) => new Date(ms).toLocaleTimeString('en-GB', { timeZone: 'America/Los_Angeles', hour: '2-digit', minute: '2-digit' });
 
-export function entries({ releaseRows, planner, state, now, removed = {} }) {
+export function entries({ releaseRows, planner, state, now, removed = {}, feed = [] }) {
   const list = releaseRows.filter((r) => !removed[r.key]?.removed).map((r) => {
     const mine = planner.replaced?.[r.key];
     const status = r.group === 'posted' ? 'posted' : r.group === 'attention' ? 'attention' : r.status === 'skip' ? 'skipped'
@@ -39,7 +39,17 @@ export function entries({ releaseRows, planner, state, now, removed = {} }) {
       draggable: !['posted', 'posting'].includes(status),
     });
   }
-  return list.sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time));
+  // what is really on Instagram wins over the planner's own record of the same post
+  const onFeed = new Set(feed.map((p) => p.id));
+  const planned = list.filter((e) => !(e.status === 'posted' && onFeed.has(state.posts?.[e.key]?.mediaId)));
+  for (const p of feed) {
+    const at = Date.parse(p.at);
+    planned.push({
+      id: 'ig:' + p.id, key: null, source: 'instagram', kind: 'live', status: 'posted', reason: '', date: laDate(at), time: laTime(at),
+      title: p.caption.split('\n')[0] || 'Instagram post', artist: '', caption: p.caption, cover: p.image, url: p.url, draggable: false,
+    });
+  }
+  return planned.sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time));
 }
 
 // Where a move to another day has to be saved. null: this one cannot move.

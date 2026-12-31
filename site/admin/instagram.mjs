@@ -102,6 +102,7 @@ const STYLE = `<style>
   @media (max-width: 1200px) { .ig .board { grid-template-columns: minmax(0, 1fr); } }
   .ig .settings { display: flex; flex-wrap: wrap; gap: 14px; align-items: flex-end; padding: 16px; margin-bottom: 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
   .ig .settings[hidden] { display: none; }
+  .ig .said { margin: 12px 0; white-space: pre-wrap; overflow-wrap: anywhere; }
   .ig .gone { display: grid; gap: 6px; } .ig .gone p { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
   .ig .settings label { display: grid; gap: 4px; font-size: 12px; color: var(--ink2); }
   .ig .settings .wide { flex: 1; min-width: 220px; }
@@ -175,6 +176,7 @@ let draft = { id: '', fields: {}, chosen: null };   // typed but not saved; surv
 const pictures = new Map();   // own pictures already unlocked, path -> object URL
 const WEEK = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const STATUS = { scheduled: 'Scheduled', posted: 'Posted', skipped: 'Skipped', attention: 'Needs attention', posting: 'Posting now…', off: 'Not queued' };
+const KIND = { auto: 'Auto', yours: 'Yours', live: 'Posted' };
 const longDate = (d) => new Date(d + 'T12:00:00Z').toLocaleDateString('en-US', { timeZone: 'UTC', weekday: 'short', month: 'short', day: 'numeric' });
 const randomId = () => Array.from(crypto.getRandomValues(new Uint8Array(8)), (b) => b.toString(16).padStart(2, '0')).join('');
 
@@ -191,7 +193,7 @@ async function squarePicture(file) {
 
 export async function panel(ctx) {
   const { conn, password, show, coverSrc, esc, toast } = ctx;
-  let autopost = ctx.autopost, state = { seededAt: null, posts: {} }, connected = false, planner = { posts: {}, replaced: {} }, locked = '';
+  let autopost = ctx.autopost, state = { seededAt: null, posts: {} }, connected = false, planner = { posts: {}, replaced: {} }, locked = '', feed = [];
   const canEdit = Boolean(conn?.token && conn?.repo);
   if (!document.querySelector('#view .ig') && !show('<div class="ig"><p class="note">Loading…</p></div>')) return;
   if (canEdit) {
@@ -202,20 +204,22 @@ export async function panel(ctx) {
       autopost = ov.autopost || {}; state = st; connected = Boolean(token);
     } catch (e) { show(`<div class="ig"><div class="pagehead"><h1>Schedule</h1></div><p class="blank">Could not read from GitHub (${esc(e.message)}). Check the connection in Settings, then open Schedule again.</p></div>`); return; }
     try { planner = await readPlanner({ conn, password }); } catch (e) { locked = e.message; }
+    // the job writes this; until it has, or without the right password, there is simply nothing extra to show
+    try { const file = await readRepoJson(conn, 'data/ig-feed.enc.json', null); if (file && password) feed = (await unlock(file, password)).posts; } catch {}
   }
   const now = Date.now();
   month ||= laDate(now).slice(0, 7);
   const settings = { ...DEFAULTS, ...autopost, releases: autopost.releases || {} };
   const releaseRows = allPosts(queueRows({ live: ctx.releases, upcoming: ctx.upcoming, autopost: settings, state, now, handles: ctx.handles }));
-  const list = entries({ releaseRows, planner, state, now, removed: settings.releases });
+  const list = entries({ releaseRows, planner, state, now, removed: settings.releases, feed });
   const deleted = releaseRows.filter((r) => settings.releases[r.key]?.removed);
   const off = canEdit ? '' : 'disabled';
   const ownOff = canEdit && !locked ? '' : 'disabled';
 
   const source = (e) => (e.image ? pictures.get(e.image) || '' : e.cover ? coverSrc(e.cover) : '');
-  const thumb = (e) => (e.image || e.cover ? `<img ${source(e) ? `src="${esc(source(e))}"` : ''} ${e.image ? `data-pic="${esc(e.image)}"` : ''} alt="">` : '<span class="nopic"></span>');
+  const thumb = (e) => (e.image || e.cover ? `<img ${source(e) ? `src="${esc(source(e))}"` : ''} ${e.image ? `data-pic="${esc(e.image)}"` : ''} referrerpolicy="no-referrer" alt="">` : '<span class="nopic"></span>');
   const chip = (e, extra = '') => `<button type="button" class="chip-post ${e.status} ${extra}" data-id="${esc(e.id)}" draggable="${canEdit && e.draggable}" aria-pressed="${e.id === selected}" title="${esc(e.title)} · ${STATUS[e.status]}">
-      ${thumb(e)}<span class="txt"><b>${esc(e.title)}</b><span>${esc(e.time)} <i class="mark ${e.kind}">${e.kind === 'auto' ? 'Auto' : 'Yours'}</i></span>${e.status === 'scheduled' ? '' : `<span class="st">${STATUS[e.status]}</span>`}</span></button>`;
+      ${thumb(e)}<span class="txt"><b>${esc(e.title)}</b><span>${esc(e.time)} <i class="mark ${e.kind}">${KIND[e.kind]}</i></span>${e.status === 'scheduled' || e.kind === 'live' ? '' : `<span class="st">${STATUS[e.status]}</span>`}</span></button>`;
   const byDate = (d) => list.filter((e) => e.date === d);
   const today = laDate(now);
   const cell = (d) => `<div class="day ${d.inMonth ? '' : 'out'} ${d.date === today ? 'today' : ''} ${byDate(d.date).length ? '' : 'empty-day'}" data-date="${d.date}">
@@ -223,7 +227,7 @@ export async function panel(ctx) {
   const title = new Date(month + '-15T12:00:00Z').toLocaleDateString('en-US', { timeZone: 'UTC', month: 'long', year: 'numeric' });
   const undated = list.filter((e) => !e.date);
   const coming = list.filter((e) => e.date >= today && ['scheduled', 'attention', 'posting'].includes(e.status)).slice(0, 8);
-  const queueRow = (e) => `<button type="button" class="soon-post" data-open="${esc(e.id)}">${thumb(e)}<span><b>${esc(e.title)}</b><small>${esc(longDate(e.date))}, ${esc(e.time)}</small></span><i class="mark ${e.kind}">${e.kind === 'auto' ? 'Auto' : 'Yours'}</i></button>`;
+  const queueRow = (e) => `<button type="button" class="soon-post" data-open="${esc(e.id)}">${thumb(e)}<span><b>${esc(e.title)}</b><small>${esc(longDate(e.date))}, ${esc(e.time)}</small></span><i class="mark ${e.kind}">${KIND[e.kind]}</i></button>`;
   const notes = [
     canEdit ? '' : password ? 'View only. Connect GitHub in Settings.' : 'View only. Unlock to edit.',
     canEdit && !connected ? 'Instagram is not connected yet.' : '',
@@ -280,6 +284,16 @@ export async function panel(ctx) {
     const e = isNew ? { id: 'new', source: 'own', kind: 'yours', status: 'scheduled', date: newDate || today, time: settings.defaultTime, caption: '', title: 'New post', draggable: true } : list.find((x) => x.id === selected);
     if (!e) return close();
     all('.chip-post').forEach((c) => c.setAttribute('aria-pressed', String(c.dataset.id === e.id)));
+    if (e.source === 'instagram') {   // already out: look, and open it there
+      side.hidden = false; document.body.classList.add('inspecting');
+      side.innerHTML = `<div class="sh"><b>${esc(e.title)}</b><i class="mark live">Posted</i><span class="grow"></span><button class="x" type="button" data-ig-act="close" aria-label="Close">×</button></div>
+        <p class="note">${esc(longDate(e.date))}, ${esc(e.time)}</p>
+        <div class="post"><div class="who"><img class="dot" src="ig-avatar.jpg" alt=""><b>${esc(ctx.account)}</b></div><div class="shot">${thumb(e)}</div></div>
+        <p class="said">${esc(e.caption)}</p>
+        <div class="acts"><a class="btn small" href="${esc(e.url)}" target="_blank" rel="noopener noreferrer">Open on Instagram</a></div>`;
+      q('[data-ig-act="close"]', side).onclick = close;
+      return;
+    }
     const own = e.source === 'own';
     const release = own ? null : releaseRows.find((r) => r.id === e.id);
     const done = ['posted', 'posting'].includes(e.status);
@@ -292,7 +306,7 @@ export async function panel(ctx) {
     const unsure = /Check Instagram/.test(e.reason);
     const btn = (act, label, extra = '', d = dis) => `<button class="btn small ${extra}" type="button" data-ig-act="${act}" ${d}>${label}</button>`;
     side.hidden = false; document.body.classList.add('inspecting');
-    side.innerHTML = `<div class="sh"><b>${esc(e.title)}</b><i class="mark ${e.kind}">${e.kind === 'auto' ? 'Auto' : 'Yours'}</i><span class="grow"></span><button class="x" type="button" data-ig-act="close" aria-label="Close">×</button></div>
+    side.innerHTML = `<div class="sh"><b>${esc(e.title)}</b><i class="mark ${e.kind}">${KIND[e.kind]}</i><span class="grow"></span><button class="x" type="button" data-ig-act="close" aria-label="Close">×</button></div>
       <p class="note">${STATUS[e.status]}${e.reason ? ' · ' + esc(e.reason) : ''}${!own && !e.live ? ' · Not out yet' : ''}</p>
       <div class="post"><div class="who"><img class="dot" src="ig-avatar.jpg" alt=""><b>${esc(ctx.account)}</b></div>
         <div class="shot">${isNew ? '<img id="ig-shot" alt="">' : thumb(e).replace('<img ', '<img id="ig-shot" ')}</div></div>
