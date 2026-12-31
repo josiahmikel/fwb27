@@ -15,6 +15,11 @@
       "at": "2026-12-31T01:36:14.219Z",
       "used": "2026-12-31T01:35:52.580Z",
       "mediaId": "18118084742225311"
+    },
+    "own:9c1e02c7144962fe": {
+      "status": "queued",
+      "at": "2026-12-31T01:49:23.421Z",
+      "error": "The cover or picture cannot be downloaded yet."
     }
   }
 }
