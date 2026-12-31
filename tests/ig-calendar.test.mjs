@@ -1,0 +1,45 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { monthGrid, shiftMonth, entries, moveEntry } from '../site/admin/ig-calendar.mjs';
+import { laToUtc } from '../site/admin/ig-rules.mjs';
+
+const NOW = laToUtc('2027-01-08', '09:00');
+const row = (more) => ({ id: 'upc:1', key: 'upc:1', title: 'T', artist: 'a', cover: 'c.jpg', group: 'queue', status: '', at: laToUtc('2027-01-15', '10:00'), reason: '', live: false, ...more });
+const make = (o = {}) => entries({ releaseRows: [], planner: { posts: {}, replaced: {} }, state: { posts: {} }, now: NOW, ...o });
+
+test('weeks start on Monday and cover the month', () => {
+  const g = monthGrid('2027-01');
+  assert.equal(g[0][0].date, '2026-12-28');
+  assert.equal(g[0][0].inMonth, false);
+  assert.equal(g.flat().filter((d) => d.inMonth).length, 31);
+  assert.ok(g.every((w) => w.length === 7));
+  assert.equal(new Set(monthGrid('2027-03').flat().map((d) => d.date)).size, monthGrid('2027-03').flat().length);   // clocks change
+});
+test('moving between months rolls the year', () => {
+  assert.equal(shiftMonth('2027-01', -1), '2026-12');
+  assert.equal(shiftMonth('2026-12', 1), '2027-01');
+});
+test('release posts are auto, own and replaced ones are yours', () => {
+  const list = make({
+    releaseRows: [row(), row({ id: 'upc:2', key: 'upc:2' })],
+    planner: { posts: { 'own:a': { date: '2027-01-12', time: '18:30', caption: 'Show', image: 'data/planner/x.json' } }, replaced: { 'upc:2': { caption: 'Mine' } } },
+  });
+  assert.deepEqual(list.map((e) => [e.id, e.kind, e.date, e.time, e.status]), [
+    ['own:a', 'yours', '2027-01-12', '18:30', 'scheduled'],
+    ['upc:1', 'auto', '2027-01-15', '10:00', 'scheduled'],
+    ['upc:2', 'yours', '2027-01-15', '10:00', 'scheduled'],
+  ]);
+});
+test('posted, skipped and held entries say so', () => {
+  const list = make({
+    releaseRows: [row({ group: 'posted', status: 'posted' }), row({ id: 'upc:2', key: 'upc:2', status: 'skip' })],
+    planner: { posts: { 'own:a': { date: '2026-12-01', time: '10:00', caption: 'Old', image: 'i' } }, replaced: {} },
+  });
+  assert.deepEqual(list.map((e) => e.status), ['attention', 'posted', 'skipped']);
+});
+test('a day move goes to the right store, and posted entries do not move', () => {
+  const [mine, auto] = make({ releaseRows: [row()], planner: { posts: { 'own:a': { date: '2027-01-12', time: '18:30', caption: '', image: 'i' } }, replaced: {} } });
+  assert.deepEqual(moveEntry(auto, '2027-01-20', NOW), { target: 'autopost', key: 'upc:1', patch: { date: '2027-01-20', time: '10:00', now: null, skip: null }, past: false });
+  assert.deepEqual(moveEntry(mine, '2027-01-01', NOW), { target: 'planner', key: 'own:a', patch: { date: '2027-01-01', now: null, skip: null }, past: true });
+  assert.equal(moveEntry(make({ releaseRows: [row({ group: 'posted' })] })[0], '2027-01-20', NOW), null);
+});

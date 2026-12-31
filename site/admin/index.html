@@ -217,6 +217,27 @@ label.opt { cursor: pointer; }
 .person > span:nth-child(2) { display: contents; }
 .person.two { grid-template-columns: minmax(0,1fr) auto !important; }
 .btn.small { white-space: nowrap; }
+/* ===== dark ===== */
+:root { color-scheme: dark; --ink: #f2f2f7; --ink2: #9a9aa2; --line: #2c2c2e; --accent: #e5e5ea; --accent-rgb: 229, 229, 234; }
+html { background: #0f0f11; }
+input[type=range], input[type=checkbox] { accent-color: #8e8e93; }
+.field, .gate-box input, .btn, .tabs, .seg, .chip, .lk { background: rgba(255,255,255,.09); }
+.btn.primary, .btn.primary:hover { background: var(--accent); color: #111; }
+.lk.add, .lk.add:hover { background: none; border-color: #48484a; }
+.btn.danger, #err { color: #ff6b5e; }
+.seg button[aria-pressed="true"], .tab[aria-selected="true"] { background: #48484a; color: var(--ink); }
+.sheet, .ov .sheet, #editor.side .sheet, .dh, .efoot, .upc, .pop, .ed:focus { background: #1c1c1e; }
+.sheet { -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: 0 0 0 .5px rgba(255,255,255,.1), 0 40px 100px -30px rgba(0,0,0,.8); }
+.ov { background: rgba(10,10,12,.6); }
+.opts { background: rgba(255,255,255,.05); }
+.ed:hover, .row .ed, .trio .ed { background: rgba(255,255,255,.07); }
+.ed:focus { background: #2c2c2e; }
+.x, .x:hover, .ic:hover, .tracks .e { background: rgba(255,255,255,.1); }
+.tile .art, .frame, .frame.none { background: #2c2c2e; }
+.tag { background: rgba(28,28,30,.92); }
+.pv-frame { background: #0f0f11; }
+.toast { background: #f2f2f7; color: #111; }
+.toast.bad { background: #c0392b; color: #fff; }
 </style>
 </head>
 <body>
@@ -418,7 +439,7 @@ const igModule = () => import('./instagram.mjs');
 async function panelInstagram() {
   try {
     await (await igModule()).panel({
-      conn: gh(), coverSrc, esc, toast, autopost: ov.autopost || {}, handles: handlesNow(),
+      conn: gh(), password: pass, coverSrc, esc, toast, autopost: ov.autopost || {}, handles: handlesNow(),
       show: (html) => { if (page !== 'instagram') return false; $('view').innerHTML = html; return true; },
       account: (ov.site?.instagramUrl || 'https://www.instagram.com/friendswbears/').replace(/\/+$/, '').split('/').pop(),
       releases: allRaw().map(effective).filter((r) => !r.hidden), upcoming: up.upcoming,
@@ -588,7 +609,9 @@ function viewEdit() {
     const st = doc.createElement('style');
     st.textContent = `.ring li a, .grid li a, .info, .g-artist, .i-artist { cursor: pointer !important; }
       .ring li:hover .ring-crop, .grid li:hover .g-cover { outline: 2px dashed #0a84ff; outline-offset: 4px; }
-      .info:hover, .g-artist:hover, .i-artist:hover { outline: 2px dashed #0a84ff; outline-offset: 4px; border-radius: 4px; }`;
+      .info:hover, .g-artist:hover, .i-artist:hover { outline: 2px dashed #0a84ff; outline-offset: 4px; border-radius: 4px; }
+      :root { color-scheme: dark; } html, body, #deck, .g-cover, .ring-crop { background: #0f0f11 !important; color: #f2f2f7; }
+      .grid a { color: #f2f2f7; } .grid .g-artist, .grid-footer { color: #9a9aa2; }`;
     doc.head.append(st);
     win.__showGrid?.();
     const data = () => JSON.parse(doc.getElementById('releases-data').textContent);

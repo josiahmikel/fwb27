@@ -87,6 +87,28 @@ export function decide({ release, key, autopost, entry, now, handles, twin }) {
   return out('post');
 }
 
+// The owner's own posts go out at their time whether auto-post is on or not.
+export function decideOwn({ post, entry, now }) {
+  const status = entry?.status;
+  const pressed = Boolean(post.now) && post.now !== entry?.used;
+  if (status === 'posted') return out('ignore');
+  const resolved = post.resolve && post.resolve.at !== entry?.usedResolve ? post.resolve.action : null;
+  if (resolved === 'posted') return { action: 'ignore', done: true };
+  if (resolved !== 'retry') {
+    if (status === 'posting' || status === 'check') return out('hold', 'Check Instagram: it may already have posted.');
+    if (post.skip) return out('ignore');
+    if (status === 'failed' && entry.attempts >= MAX_ATTEMPTS && !pressed) return out('hold', entry.error || 'Failed 3 times.');
+  }
+  if (!post.image) return out('hold', 'It has no picture.');
+  if ((post.caption || '').length > MAX_CAPTION) return out('hold', 'The caption is over 2,200 characters.');
+  if (resolved === 'retry') return out('post');
+  const due = post.now ? Date.parse(post.now) : laToUtc(post.date, post.time);
+  if (Number.isNaN(due)) return out('hold', 'No date.');
+  if (now < due) return { action: 'wait', due };
+  if (!post.now && now - due > LATE_DAYS * DAY) return out('hold', 'More than 7 days past its time.');
+  return out('post');
+}
+
 export const isPast = (date, time, now) => laToUtc(date, time) < now;
 
 export function seed(releases, keys, state, now, autopost = {}) {
