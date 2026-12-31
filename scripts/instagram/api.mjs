@@ -42,8 +42,8 @@ export function makeApi({ token, fetch = globalThis.fetch, sleep = (ms) => new P
           const page = await call(url);
           for (const m of page.data || []) {
             const cover = m.media_type === 'CAROUSEL_ALBUM' && m.children?.data?.[0];
-            const clip = cover || m, video = clip.media_type === 'VIDEO' && clip.media_url;   // Instagram withholds it for some licensed music
-            all.push({ id: m.id, caption: m.caption || '', image: still(clip), url: m.permalink, at: new Date(m.timestamp).toISOString(), ...(video ? { video } : {}) });
+            const clip = cover || m, reel = clip.media_type === 'VIDEO', video = reel && clip.media_url;   // Instagram withholds it for licensed music
+            all.push({ id: m.id, caption: m.caption || '', image: still(clip), url: m.permalink, at: new Date(m.timestamp).toISOString(), ...(reel ? { reel } : {}), ...(video ? { video } : {}) });
           }
           url = page.paging?.next;
         }

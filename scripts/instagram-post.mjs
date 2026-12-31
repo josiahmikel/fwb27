@@ -208,9 +208,9 @@ export async function runJob({ root, now = Date.now(), api, save, reachable, liv
 export async function syncFeed({ root, now = Date.now(), api, password, publishFile }) {
   if (!password) return;
   const posts = await api.recent();
-  console.log(`Feed: ${posts.length} posts on the profile`);
+  console.log(`Feed: ${posts.length} posts on the profile, ${posts.filter((p) => p.reel).length} videos (${posts.filter((p) => p.video).length} with a file)`);
   const old = await readJson(path.join(root, FEED), null).then((f) => f && unlock(f, password)).catch(() => null);
-  const key = (list) => JSON.stringify(list.map((p) => [p.id, p.caption, Boolean(p.video)]));
+  const key = (list) => JSON.stringify(list.map((p) => [p.id, p.caption, Boolean(p.video), Boolean(p.reel)]));
   if (old && key(old.posts) === key(posts) && now - Date.parse(old.fetchedAt) < FEED_STALE) return;
   await fs.writeFile(path.join(root, FEED), JSON.stringify(await lock({ fetchedAt: new Date(now).toISOString(), posts }, password)) + '\n');
   await publishFile(FEED);
