@@ -606,8 +606,7 @@ function drawReleases() {
     ? block('Missing something', shown, false)
     : nextUp + block('Also coming', ordered.slice(next ? 1 : 0), true)
       + (shown.length ? `<section class="section">${q || ov.order?.length ? wrap(shown) : byYear(shown)}</section>` : '') + block('Hidden from the site', hidden, false);
-  $('rbody').innerHTML = (pass ? '' : '<p class="note" style="margin-bottom:20px">Unlock to see upcoming releases.</p>')
-    + (body || `<p class="blank">${q ? `No release matches “${esc(find)}”.` : only === 'fix' ? 'Nothing missing.' : 'No releases yet.'}</p>`);
+  $('rbody').innerHTML = (body || `<p class="blank">${q ? `No release matches “${esc(find)}”.` : only === 'fix' ? 'Nothing missing.' : 'No releases yet.'}</p>`);
   const mark = (n) => { document.querySelectorAll('.rel, button.line').forEach((x) => x.setAttribute('aria-pressed', String(x === n))); };
   document.querySelectorAll('#rbody [data-key]').forEach((n) => (n.onclick = () => { openEditor(n.dataset.key); mark(n); }));
   document.querySelectorAll('#rbody [data-up-i]').forEach((n) => (n.onclick = () => { openUpcoming(+n.dataset.upI); mark(n); }));
@@ -707,15 +706,11 @@ document.addEventListener('keydown', (e) => {
 });
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('editor').hidden) closeEditor(); });
 
-// on your own computer the page opens without a password; anything encrypted stays locked until you unlock it
-const LOCAL = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
-if (LOCAL) { $('gate').hidden = true; $('app').hidden = false; $('lock').textContent = 'Unlock'; start({ upcoming: [] }); }
-
 $('form').addEventListener('submit', async (e) => {
   e.preventDefault();
   const pw = $('pw').value; if (!pw) return;
   $('go').disabled = true; $('err').textContent = '';
-  try { const d = await load(pw); $('gate').hidden = true; $('app').hidden = false; $('lock').textContent = 'Lock'; await loadCloudConnection(pw); await start(d); }
+  try { const d = await load(pw); $('gate').hidden = true; $('app').hidden = false; await loadCloudConnection(pw); await start(d); }
   catch (x) { pass = ''; $('err').textContent = x.message === 'missing' ? 'Nothing has been published here yet.' : 'Wrong password.'; $('go').disabled = false; $('pw').select(); }
 });
 $('refresh').onclick = async () => {
@@ -732,7 +727,7 @@ $('refresh').onclick = async () => {
   try { await start(pass ? await load('') : up); } catch {}
   b.disabled = false; b.textContent = 'Sync';
 };
-$('lock').onclick = () => { if (LOCAL && !pass) { closeEditor(); $('app').hidden = true; $('gate').hidden = false; $('pw').focus(); } else location.reload(); };
+$('lock').onclick = () => location.reload();
 </script>
 </body>
 </html>

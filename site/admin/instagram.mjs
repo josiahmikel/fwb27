@@ -229,7 +229,7 @@ export async function panel(ctx) {
   const coming = list.filter((e) => e.date >= today && ['scheduled', 'attention', 'posting'].includes(e.status)).slice(0, 8);
   const queueRow = (e) => `<button type="button" class="soon-post" data-open="${esc(e.id)}">${thumb(e)}<span><b>${esc(e.title)}</b><small>${esc(longDate(e.date))}, ${esc(e.time)}</small></span><i class="mark ${e.kind}">${KIND[e.kind]}</i></button>`;
   const notes = [
-    canEdit ? '' : password ? 'View only. Connect GitHub in Settings.' : 'View only. Unlock to edit.',
+    canEdit ? '' : 'View only. Connect GitHub in Settings.',
     canEdit && !connected ? 'Instagram is not connected yet.' : '',
     locked,
     state.locked ? 'The posting job cannot read your posts. Check that the ADMIN_PASSWORD secret on GitHub matches your admin password.' : '',
