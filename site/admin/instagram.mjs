@@ -84,41 +84,42 @@ export async function saveHandles(handles, deps) {
 }
 
 const STYLE = `<style>
-  .ig { padding: 8px 4px 40px; }
-  .ig .warn { margin-bottom: 10px; color: #ffb454; }
-  .ig .grow { flex: 1; }
-  .ig .head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; }
-  .ig .head h3 { margin: 0; min-width: 190px; justify-content: center; font-size: 17px; text-transform: none; letter-spacing: 0; color: var(--ink); }
-  .ig h4 { margin: 20px 0 8px; font-size: 13px; color: var(--ink2); }
-  .ig .settings { display: flex; flex-wrap: wrap; gap: 14px; align-items: flex-end; padding: 16px; margin-bottom: 14px; border-radius: 14px; background: #1c1c1e; }
+  .ig .warn { margin-bottom: 10px; color: var(--warn); }
+  .ig .month-nav { display: inline-flex; align-items: center; gap: 8px; margin-left: 8px; }
+  .ig .month-nav b { min-width: 130px; text-align: center; font-weight: 550; }
+  .ig h4 { margin: 20px 0 8px; font-size: 14px; font-weight: 600; }
+  .ig .settings { display: flex; flex-wrap: wrap; gap: 14px; align-items: flex-end; padding: 16px; margin-bottom: 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
   .ig .settings[hidden] { display: none; }
   .ig .settings label { display: grid; gap: 4px; font-size: 12px; color: var(--ink2); }
   .ig .settings .wide { flex: 1; min-width: 220px; }
-  .ig textarea.field { height: auto; padding: 8px 13px; resize: vertical; width: 100%; }
+  .ig textarea.field { width: 100%; }
   .ig .settings .switch { display: inline-flex; height: 38px; align-items: center; color: var(--ink); font-size: 14px; }
-  .ig .week, .ig .month { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
+  .ig .week, .ig .month { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); }
+  .ig .month { gap: 1px; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: var(--line); }
   .ig .week span { font-size: 12px; color: var(--ink2); padding: 0 8px 6px; }
-  .ig .day { min-height: 116px; padding: 6px; border-radius: 10px; background: #1a1a1c; display: flex; flex-direction: column; gap: 5px; min-width: 0; }
-  .ig .day.out { opacity: .45; }
-  .ig .day.today { box-shadow: inset 0 0 0 1.5px var(--accent); }
-  .ig .day.over { background: #2c2c2f; }
+  .ig .day { min-height: 116px; padding: 6px; background: var(--surface); display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+  .ig .day.out { background: var(--bg); }
+  .ig .day.out > * { opacity: .45; }
+  .ig .day.today { box-shadow: inset 0 2px 0 var(--ink); }
+  .ig .day.over { background: var(--raise); }
   .ig .num { display: flex; justify-content: space-between; align-items: center; font-size: 12px; color: var(--ink2); }
   .ig .num .full { display: none; }
   .ig .add { border: 0; background: none; color: var(--ink2); cursor: pointer; font-size: 16px; line-height: 1; padding: 0 4px; opacity: 0; }
   .ig .day:hover .add, .ig .add:focus-visible { opacity: 1; }
-  .ig .chip-post { display: flex; gap: 6px; align-items: flex-start; text-align: left; border: 0; border-radius: 8px; padding: 4px; background: rgba(255,255,255,.07); cursor: pointer; min-width: 0; color: var(--ink); }
+  .ig .chip-post { display: flex; flex-direction: column; gap: 4px; align-items: stretch; text-align: left; border: 0; border-radius: 8px; padding: 4px; background: var(--raise); cursor: pointer; min-width: 0; color: var(--ink); }
   .ig .chip-post[draggable="true"] { cursor: grab; }
   .ig .chip-post[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--accent); }
   .ig .chip-post.skipped, .ig .chip-post.off { opacity: .5; }
   .ig .chip-post.attention .st { color: #ff6b5e; }
-  .ig .chip-post img, .ig .nopic { width: 36px; height: 36px; flex: none; aspect-ratio: 1; object-fit: cover; border-radius: 5px; background: #2c2c2e; }
+  .ig .chip-post img, .ig .nopic { width: 100%; max-width: 92px; height: auto; aspect-ratio: 1; object-fit: cover; border-radius: 5px; background: #3a3a3f; display: block; }
+  .ig .tray .chip-post { width: 128px; }
   .ig .txt { display: grid; min-width: 0; font-size: 11px; color: var(--ink2); line-height: 1.35; }
   .ig .txt b { color: var(--ink); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .ig .mark { font-style: normal; font-size: 10px; font-weight: 600; padding: 1px 5px; border-radius: 99px; white-space: nowrap; }
   .ig .mark.auto { background: rgba(255,255,255,.12); color: var(--ink2); }
-  .ig .mark.yours { background: #2f6df6; color: #fff; }
+  .ig .mark.yours { background: var(--yours); color: #fff; }
   .ig .tray { display: flex; flex-wrap: wrap; gap: 6px; }
-  .ig .side { position: fixed; top: 0; right: 0; bottom: 0; width: min(400px, 100%); z-index: 15; overflow-y: auto; padding: 16px 18px 30px; background: #1c1c1e; box-shadow: -20px 0 60px rgba(0,0,0,.5); display: grid; align-content: start; gap: 12px; }
+  .ig .side { position: fixed; top: 0; right: 0; bottom: 0; width: min(var(--panel), 100%); z-index: 15; overflow-y: auto; padding: 18px 20px 30px; background: var(--surface); border-left: 1px solid var(--line); display: grid; align-content: start; gap: 12px; }
   .ig .side[hidden] { display: none; }
   .ig .sh { display: flex; align-items: center; gap: 8px; min-width: 0; }
   .ig .sh b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
@@ -132,6 +133,9 @@ const STYLE = `<style>
   .ig .two { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
   .ig .acts { display: flex; flex-wrap: wrap; gap: 6px; }
   @media (max-width: 800px) {
+    .ig .chip-post { flex-direction: row; gap: 10px; align-items: center; }
+    .ig .chip-post img, .ig .nopic { width: 44px; flex: none; }
+    .ig .tray .chip-post { width: 100%; }
     .ig .week { display: none; }
     .ig .month { grid-template-columns: 1fr; }
     .ig .day { min-height: 0; }
@@ -195,17 +199,17 @@ export async function panel(ctx) {
   const title = new Date(month + '-15T12:00:00Z').toLocaleDateString('en-US', { timeZone: 'UTC', month: 'long', year: 'numeric' });
   const undated = list.filter((e) => !e.date);
   const notes = [
-    canEdit ? '' : 'View only. Connect GitHub under More to change the calendar.',
+    canEdit ? '' : password ? 'View only. Connect GitHub in Settings to change the calendar.' : 'View only. Unlock, then connect GitHub in Settings, to change the calendar.',
     canEdit && !connected ? 'Instagram is not connected yet.' : '',
     locked,
     state.locked ? 'The posting job cannot read your posts. Check that the ADMIN_PASSWORD secret on GitHub matches your admin password.' : '',
   ].filter(Boolean);
 
   const shown = show(`<div class="ig">${STYLE}
-    ${notes.map((n) => `<p class="note warn">${esc(n)}</p>`).join('')}
-    <div class="head"><button class="btn small" id="ig-prev" type="button" aria-label="Previous month">‹</button><h3>${title}</h3><button class="btn small" id="ig-next" type="button" aria-label="Next month">›</button>
+    <div class="pagehead"><h1>Schedule</h1><span class="month-nav"><button class="btn small" id="ig-prev" type="button" aria-label="Previous month">‹</button><b>${title}</b><button class="btn small" id="ig-next" type="button" aria-label="Next month">›</button></span>
       <button class="btn small" id="ig-today" type="button">Today</button><span class="grow"></span>
-      <button class="btn small primary" id="ig-new" type="button" ${ownOff}>+ New post</button><button class="btn small" id="ig-settings" type="button" aria-expanded="${settingsOpen}">Settings</button></div>
+      <button class="btn" id="ig-settings" type="button" aria-expanded="${settingsOpen}">Auto-post ${settings.enabled ? 'on' : 'off'}</button><button class="btn primary" id="ig-new" type="button" ${ownOff}>+ New post</button></div>
+    ${notes.map((n) => `<p class="note warn">${esc(n)}</p>`).join('')}
     <div class="settings" ${settingsOpen ? '' : 'hidden'}><label class="switch"><input type="checkbox" id="ig-on" ${settings.enabled ? 'checked' : ''} ${off}> Auto-post releases</label>
       <label>Default time (Pacific)<input class="field" type="time" id="ig-time" value="${esc(settings.defaultTime)}" ${off}></label>
       <label class="wide">Default release caption<textarea class="field" id="ig-caption" rows="3" ${off}>${esc(settings.caption)}</textarea></label>
@@ -241,7 +245,7 @@ export async function panel(ctx) {
   });
 
   const side = q('.side');
-  const close = () => { draft = { id: '', fields: {}, chosen: null }; selected = ''; side.hidden = true; all('.chip-post').forEach((c) => c.setAttribute('aria-pressed', 'false')); };
+  const close = () => { document.body.classList.remove('inspecting'); draft = { id: '', fields: {}, chosen: null }; selected = ''; side.hidden = true; all('.chip-post').forEach((c) => c.setAttribute('aria-pressed', 'false')); };
   const open = () => {
     const isNew = selected === 'new';
     const e = isNew ? { id: 'new', source: 'own', kind: 'yours', status: 'scheduled', date: newDate || today, time: settings.defaultTime, caption: '', title: 'New post', draggable: true } : list.find((x) => x.id === selected);
@@ -258,7 +262,7 @@ export async function panel(ctx) {
     if (draft.id !== e.id) draft = { id: e.id, fields: {}, chosen: null };
     const unsure = /Check Instagram/.test(e.reason);
     const btn = (act, label, extra = '', d = dis) => `<button class="btn small ${extra}" type="button" data-ig-act="${act}" ${d}>${label}</button>`;
-    side.hidden = false;
+    side.hidden = false; document.body.classList.add('inspecting');
     side.innerHTML = `<div class="sh"><b>${esc(e.title)}</b><i class="mark ${e.kind}">${e.kind === 'auto' ? 'Auto' : 'Yours'}</i><span class="grow"></span><button class="x" type="button" data-ig-act="close" aria-label="Close">×</button></div>
       <p class="note">${STATUS[e.status]}${e.reason ? ' · ' + esc(e.reason) : ''}${!own && !e.live ? ' · Not out yet' : ''}</p>
       <div class="post"><div class="who"><span class="dot"></span><b>${esc(ctx.account)}</b></div>
