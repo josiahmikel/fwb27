@@ -9,6 +9,7 @@ import { loadOverrides, applyOverrides, applySite, releaseKey, bare } from './ov
 import { DEFAULT_INSTAGRAM } from './render.mjs';
 import { DEFAULTS, decide, seed, buildCaption, signature, hasTwin, framePath, decideOwn } from '../site/admin/ig-rules.mjs';
 import { lock, unlock, unlockBytes } from '../site/admin/ig-crypto.mjs';
+import { fetchVideo } from '../site/admin/ig-video.mjs';
 import { makeApi } from './instagram/api.mjs';
 import { seal, open } from './instagram/token.mjs';
 
@@ -49,7 +50,7 @@ async function load(root) {
   return { siteUrl, releases, autopost, handles };
 }
 
-export async function runJob({ root, now = Date.now(), api, save, reachable, liveKeys, password, deploy = async () => {}, publishFile = async () => {}, dryRun = false }) {
+export async function runJob({ root, now = Date.now(), api, save, reachable, liveKeys, password, deploy = async () => {}, publishFile = async () => {}, video = fetchVideo, dryRun = false }) {
   const { siteUrl, releases, autopost, handles } = await load(root);
   const planner = await loadPlanner(root, password);
 
@@ -99,13 +100,13 @@ export async function runJob({ root, now = Date.now(), api, save, reachable, liv
   };
 
   // one post: container, marker saved, a last look at what the owner wants now, publish
-  const publishOne = async ({ key, image, caption, request, entry, sig, secrets, stillWanted }) => {
+  const publishOne = async ({ key, image, make = () => api.createContainer(image, caption), caption, request, entry, sig, secrets, stillWanted }) => {
     const record = (fields) => ({ ...fields, at: stamp(), used: request.now, usedResolve: request.resolve?.at });
     // error text is saved in a public repository: no titles, artists or captions
     const clean = (m) => secrets.filter(Boolean).reduce((s, w) => s.replaceAll(w, '…'), String(m)).slice(0, 200);
     let container;
     try {
-      container = await api.createContainer(image, caption);
+      container = await make();
       await api.waitReady(container);
     } catch (e) {
       state.posts[key] = record({ status: 'failed', attempts: (entry?.attempts || 0) + 1, error: clean(e.message) });
@@ -170,17 +171,18 @@ export async function runJob({ root, now = Date.now(), api, save, reachable, liv
     const entry = state.posts[key];
     const d = decideOwn({ post, entry, now });
     if (d.action === 'hold') result.held.push(key);
-    const soon = d.action === 'wait' && d.due - now <= EARLY;
+    const soon = !post.video && d.action === 'wait' && d.due - now <= EARLY;
     if (d.action !== 'post' && !soon) continue;
-    const image = await putUp(post.image);
+    const image = post.video ? '' : await putUp(post.image);
     if (soon) continue;
-    if (!image) { await unavailable(key, entry); continue; }
+    if (!post.video && !image) { await unavailable(key, entry); continue; }
     if (dryRun) { result.posted.push(key); continue; }
     await publishOne({
-      key, image, entry, request: post, caption: post.caption || '', secrets: [post.caption],
+      key, image, entry, request: post, caption: post.caption || '', secrets: [post.caption, post.video],
+      ...(post.video ? { make: async () => api.createVideo(await video(post.video), post.caption || '') } : {}),
       stillWanted: async () => {
         const again = (await loadPlanner(root, password)).posts[key];
-        return Boolean(again) && again.caption === post.caption && again.image === post.image && decideOwn({ post: again, entry, now }).action === 'post';
+        return Boolean(again) && again.caption === post.caption && again.image === post.image && again.video === post.video && decideOwn({ post: again, entry, now }).action === 'post';
       },
     });
   }
@@ -208,7 +210,7 @@ export async function syncFeed({ root, now = Date.now(), api, password, publishF
   const posts = await api.recent();
   console.log(`Feed: ${posts.length} posts on the profile`);
   const old = await readJson(path.join(root, FEED), null).then((f) => f && unlock(f, password)).catch(() => null);
-  const key = (list) => JSON.stringify(list.map((p) => [p.id, p.caption]));
+  const key = (list) => JSON.stringify(list.map((p) => [p.id, p.caption, Boolean(p.video)]));
   if (old && key(old.posts) === key(posts) && now - Date.parse(old.fetchedAt) < FEED_STALE) return;
   await fs.writeFile(path.join(root, FEED), JSON.stringify(await lock({ fetchedAt: new Date(now).toISOString(), posts }, password)) + '\n');
   await publishFile(FEED);

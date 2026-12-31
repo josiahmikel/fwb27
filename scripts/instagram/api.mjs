@@ -42,7 +42,8 @@ export function makeApi({ token, fetch = globalThis.fetch, sleep = (ms) => new P
           const page = await call(url);
           for (const m of page.data || []) {
             const cover = m.media_type === 'CAROUSEL_ALBUM' && m.children?.data?.[0];
-            all.push({ id: m.id, caption: m.caption || '', image: still(cover || m), url: m.permalink, at: new Date(m.timestamp).toISOString() });
+            const clip = cover || m, video = clip.media_type === 'VIDEO' && clip.media_url;   // Instagram withholds it for some licensed music
+            all.push({ id: m.id, caption: m.caption || '', image: still(clip), url: m.permalink, at: new Date(m.timestamp).toISOString(), ...(video ? { video } : {}) });
           }
           url = page.paging?.next;
         }
@@ -55,15 +56,24 @@ export function makeApi({ token, fetch = globalThis.fetch, sleep = (ms) => new P
       catch (e) { console.log('Could not read collab posts: ' + e.message); }
       return [...mine, ...shared].sort((a, b) => b.at.localeCompare(a.at)).slice(0, most);
     },
+    // a video's bytes go straight to Instagram, so it never has to be public anywhere else
+    async createVideo(bytes, caption) {
+      const { id, uri } = await call(`${HOST}/${VERSION}/${await userId()}/media`, { media_type: 'REELS', upload_type: 'resumable', caption });
+      if (!uri?.startsWith('https://rupload.facebook.com/')) throw new Error('Instagram gave nowhere to send the video.');
+      const res = await fetch(uri, { method: 'POST', headers: { Authorization: 'OAuth ' + token, offset: '0', file_size: String(bytes.length) }, body: bytes, signal: AbortSignal.timeout(10 * 60e3) });
+      const j = await res.json().catch(() => ({}));
+      if (!res.ok || !j.success) throw new Error(`Instagram would not take the video (${res.status}): ${String(j.debug_info?.message || j.message || 'no details').replaceAll(token, '[key]')}`);
+      return id;
+    },
     createContainer: async (imageUrl, caption) => (await call(`${HOST}/${VERSION}/${await userId()}/media`, { image_url: imageUrl, caption })).id,
     async waitReady(id) {
       for (let i = 0; i < 30; i++) {
         const { status_code: s } = await call(`${HOST}/${VERSION}/${id}?fields=status_code`);
         if (s === 'FINISHED') return;
-        if (s === 'ERROR' || s === 'EXPIRED') throw new Error('Instagram could not process the image (' + s + ').');
+        if (s === 'ERROR' || s === 'EXPIRED') throw new Error('Instagram could not process the post (' + s + ').');
         await sleep(10000);
       }
-      throw new Error('Instagram was still processing the image after 5 minutes.');
+      throw new Error('Instagram was still processing the post after 5 minutes.');
     },
     publish: async (containerId) => (await call(`${HOST}/${VERSION}/${await userId()}/media_publish`, { creation_id: containerId })).id,
   };

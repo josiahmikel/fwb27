@@ -1,6 +1,7 @@
 // The admin page's Instagram tab, and the GitHub reading/writing it needs.
 import { queueRows, allPosts } from './ig-rows.mjs';
 import { cropPlan, SHAPES } from './ig-crop.mjs';
+import { driveId, driveLink, drivePlayer, driveStill } from './ig-video.mjs';
 import { monthGrid, shiftMonth, entries, moveEntry } from './ig-calendar.mjs';
 import { DEFAULTS, laDate, isPast, buildCaption, artistNames } from './ig-rules.mjs';
 
@@ -148,7 +149,9 @@ const STYLE = `<style>
   .ig .post { border-radius: 12px; overflow: hidden; background: #000; }
   .ig .who { display: flex; gap: 10px; align-items: center; padding: 9px 12px; font-size: 14px; }
   .ig .dot { width: 26px; height: 26px; border-radius: 50%; background: #3a3a3c; object-fit: cover; }
-  .ig .shot img, .ig .shot .nopic { display: block; width: 100%; height: auto; border-radius: 0; }
+  .ig .shot img, .ig .shot video, .ig .shot .nopic { display: block; width: 100%; height: auto; border-radius: 0; }
+  .ig .shot video { max-height: 520px; background: #000; }
+  .ig .shot iframe { display: block; width: 100%; aspect-ratio: 9 / 16; max-height: 520px; border: 0; }
   .ig .shot .nopic, .ig .shot img:not([src]) { aspect-ratio: 1; }
   .ig .f { display: grid; gap: 4px; font-size: 12px; color: var(--ink2); min-width: 0; }
   .ig .f .field { flex: none; width: 100%; }
@@ -178,6 +181,7 @@ let draft = { id: '', fields: {}, chosen: null };   // typed but not saved; surv
 const pictures = new Map();   // own pictures already unlocked, path -> object URL
 const WEEK = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const STATUS = { scheduled: 'Scheduled', posted: 'Posted', skipped: 'Skipped', attention: 'Needs attention', posting: 'Posting now…', off: 'Not queued' };
+const player = (id) => `<iframe src="${drivePlayer(id)}" title="Video preview" allow="autoplay; fullscreen"></iframe>`;
 const KIND = { auto: 'Auto', yours: 'Yours', live: 'Posted' };
 const longDate = (d) => new Date(d + 'T12:00:00Z').toLocaleDateString('en-US', { timeZone: 'UTC', weekday: 'short', month: 'short', day: 'numeric' });
 const randomId = () => Array.from(crypto.getRandomValues(new Uint8Array(8)), (b) => b.toString(16).padStart(2, '0')).join('');
@@ -218,8 +222,8 @@ export async function panel(ctx) {
   const off = canEdit ? '' : 'disabled';
   const ownOff = canEdit && !locked ? '' : 'disabled';
 
-  const source = (e) => (e.image ? pictures.get(e.image) || '' : e.cover ? coverSrc(e.cover) : '');
-  const thumb = (e) => (e.image || e.cover ? `<img ${source(e) ? `src="${esc(source(e))}"` : ''} ${e.image ? `data-pic="${esc(e.image)}"` : ''} referrerpolicy="no-referrer" alt="">` : '<span class="nopic"></span>');
+  const source = (e) => (e.video ? driveStill(e.video) : e.image ? pictures.get(e.image) || '' : e.cover ? coverSrc(e.cover) : '');
+  const thumb = (e) => (e.image || e.cover || e.video ? `<img ${source(e) ? `src="${esc(source(e))}"` : ''} ${e.image ? `data-pic="${esc(e.image)}"` : ''} referrerpolicy="no-referrer" alt="">` : '<span class="nopic"></span>');
   const chip = (e, extra = '') => `<button type="button" class="chip-post ${e.status} ${extra}" data-id="${esc(e.id)}" draggable="${canEdit && e.draggable}" aria-pressed="${e.id === selected}" title="${esc(e.title)} · ${STATUS[e.status]}">
       ${thumb(e)}<span class="txt"><b>${esc(e.title)}</b><span>${esc(e.time)} <i class="mark ${e.kind}">${KIND[e.kind]}</i></span>${e.status === 'scheduled' || e.kind === 'live' ? '' : `<span class="st">${STATUS[e.status]}</span>`}</span></button>`;
   const byDate = (d) => list.filter((e) => e.date === d);
@@ -290,7 +294,7 @@ export async function panel(ctx) {
       side.hidden = false; document.body.classList.add('inspecting');
       side.innerHTML = `<div class="sh"><b>${esc(e.title)}</b><i class="mark live">Posted</i><span class="grow"></span><button class="x" type="button" data-ig-act="close" aria-label="Close">×</button></div>
         <p class="note">${esc(longDate(e.date))}, ${esc(e.time)}</p>
-        <div class="post"><div class="who"><img class="dot" src="ig-avatar.jpg" alt=""><b>${esc(ctx.account)}</b></div><div class="shot">${thumb(e)}</div></div>
+        <div class="post"><div class="who"><img class="dot" src="ig-avatar.jpg" alt=""><b>${esc(ctx.account)}</b></div><div class="shot">${e.play ? `<video src="${esc(e.play)}" poster="${esc(source(e))}" controls playsinline preload="none"></video>` : thumb(e)}</div></div>
         <p class="said">${esc(e.caption)}</p>
         <div class="acts"><a class="btn small" href="${esc(e.url)}" target="_blank" rel="noopener noreferrer">Open on Instagram</a></div>`;
       q('[data-ig-act="close"]', side).onclick = close;
@@ -311,9 +315,10 @@ export async function panel(ctx) {
     side.innerHTML = `<div class="sh"><b>${esc(e.title)}</b><i class="mark ${e.kind}">${KIND[e.kind]}</i><span class="grow"></span><button class="x" type="button" data-ig-act="close" aria-label="Close">×</button></div>
       <p class="note">${STATUS[e.status]}${e.reason ? ' · ' + esc(e.reason) : ''}${!own && !e.live ? ' · Not out yet' : ''}</p>
       <div class="post"><div class="who"><img class="dot" src="ig-avatar.jpg" alt=""><b>${esc(ctx.account)}</b></div>
-        <div class="shot">${isNew ? '<img id="ig-shot" alt="">' : thumb(e).replace('<img ', '<img id="ig-shot" ')}</div></div>
+        <div class="shot" id="ig-frame">${isNew ? '<img id="ig-shot" alt="">' : e.video ? player(e.video) : thumb(e).replace('<img ', '<img id="ig-shot" ')}</div></div>
       ${lockedEdit ? '' : `<label class="f">Picture<input type="file" accept="image/*" id="ig-file" ${mineDis}></label>
       <label class="f" id="ig-crop-row" ${draft.file ? '' : 'hidden'}>Crop<select class="field" id="ig-crop">${Object.entries(SHAPES).map(([k, v]) => `<option value="${k}" ${k === (draft.shape || 'original') ? 'selected' : ''}>${v}</option>`).join('')}</select></label>`}
+      ${own && !lockedEdit ? `<label class="f">Or a video (Google Drive link)<input class="field" type="url" id="ig-video" value="${e.video ? esc(driveLink(e.video)) : ''}" placeholder="Shared with anyone with the link" ${mineDis}></label>` : ''}
       <label class="f">Caption<textarea class="field" id="ig-text" rows="4" ${mineDis}>${esc(e.caption ?? (release ? buildCaption(settings.caption, release, ctx.handles) : ''))}</textarea></label>
       <div class="two"><label class="f">Date<input class="field" type="date" id="ig-date" value="${e.date}" ${dis}></label><label class="f">Time (Pacific)<input class="field" type="time" id="ig-at" value="${e.time}" ${dis}></label></div>
       ${release ? artistNames(release.artist).map((n) => `<label class="f">${esc(n)} on Instagram<input class="field" data-handle="${esc(n.toLowerCase())}" value="${esc(ctx.handles[n.toLowerCase()] || '')}" placeholder="username, without @" autocapitalize="off" spellcheck="false" ${off}></label>`).join('') : ''}
@@ -322,11 +327,12 @@ export async function panel(ctx) {
         ${!own && e.kind === 'yours' && !done ? btn('original', 'Use release original', '', mineDis) : ''}
         ${isNew || e.status === 'posting' ? '' : btn('delete', 'Delete', 'danger', !canEdit || (own ? locked : !e.key) ? 'disabled' : '')}</div>`;
     fill();
-    const file = q('#ig-file');
+    const file = q('#ig-file'), link = q('#ig-video');
     const prepare = async () => {
       try {
         draft.chosen = await preparePicture(draft.file, draft.shape);
-        const shot = q('#ig-shot'); shot.removeAttribute('data-pic'); shot.src = draft.chosen.url;
+        q('#ig-frame').innerHTML = `<img id="ig-shot" src="${draft.chosen.url}" alt="">`;
+        if (link) { link.value = ''; delete draft.fields['ig-video']; }   // one or the other
       } catch { draft.file = null; toast('That file is not a picture this browser can read.', true); }
       q('#ig-crop-row').hidden = !draft.file;
     };
@@ -335,6 +341,14 @@ export async function panel(ctx) {
       q('#ig-crop').onchange = (ev) => { draft.shape = ev.target.value; prepare(); };
     }
 
+    const showVideo = () => {
+      const id = driveId(link.value);
+      if (!id) return;
+      draft.chosen = null; draft.file = null; if (file) file.value = ''; q('#ig-crop-row').hidden = true;
+      q('#ig-frame').innerHTML = player(id);
+    };
+    if (link) link.oninput = showVideo;
+
     // saves everything in the panel; returns the post's id, or null if something is missing
     const saveAll = async () => {
       const date = q('#ig-date').value, time = q('#ig-at').value, caption = q('#ig-text').value.trim();
@@ -342,12 +356,14 @@ export async function panel(ctx) {
       const moved = date !== e.date || time !== e.time;
       const chosen = draft.chosen;
       if (own) {
-        if (!chosen && !e.image) throw new Error('Choose a picture first.');
+        const typedLink = link ? link.value.trim() : '', video = driveId(typedLink);
+        if (typedLink && !video) throw new Error('That is not a Google Drive file link. Use Share, then Copy link.');
+        if (!chosen && !video && !e.image) throw new Error('Choose a picture or paste a video link first.');
         const id = isNew ? 'own:' + randomId() : e.key;
-        const image = chosen ? await savePicture(chosen.bytes, { conn, password }) : e.image;
+        const image = video ? null : chosen ? await savePicture(chosen.bytes, { conn, password }) : e.image;
         await setPlanner((p) => {
           if (!isNew && !p.posts[id]) throw new Error('This post was deleted on another device.');
-          p.posts[id] = patch({ ...p.posts[id] }, { date, time, caption, image, ...(moved ? { now: null, skip: null } : {}) });
+          p.posts[id] = patch({ ...p.posts[id] }, { date, time, caption, image, video: video || null, ...(moved ? { now: null, skip: null } : {}) });
         });
         return id;
       }
@@ -404,6 +420,7 @@ export async function panel(ctx) {
       if (name in draft.fields) i.value = draft.fields[name];
       i.addEventListener('input', () => { draft.fields[name] = i.value; });
     });
+    if (link && draft.fields['ig-video']) showVideo();
     if (draft.chosen) { const shot = q('#ig-shot'); if (shot) { shot.removeAttribute('data-pic'); shot.src = draft.chosen.url; } }
     side.querySelectorAll('[data-ig-act]').forEach((b) => (b.onclick = () => actions[b.dataset.igAct]()));
     // the release caption follows the username boxes until you write your own
