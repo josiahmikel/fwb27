@@ -1,7 +1,8 @@
 {
   "site": {
     "instagram": {
-      "pestworldwide": "pestworldwide"
+      "pestworldwide": "pestworldwide",
+      "aster sterling": "creaturethief"
     }
   },
   "artists": [],
@@ -91,7 +92,10 @@
   },
   "order": [],
   "stopWatching": [
-    "eliesriot"
+    "eliesriot",
+    "Stargirl Mare",
+    "zayok",
+    "plugp"
   ],
   "unhide": [],
   "autopost": {
