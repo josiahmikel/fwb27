@@ -235,6 +235,8 @@ const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '
 const nice = (s) => String(s || '').replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase());
 const bare = (u) => String(u || '').replace(/^0+/, '');
 const keyOf = (r) => (r.upc && bare(r.upc) ? 'upc:' + bare(r.upc) : 'id:' + r.id);
+let readLink = () => null;   // loaded beside the page, so a paste can pick the service itself
+import('./link-service.mjs').then((m) => { readLink = m.readLink; }).catch(() => {});
 const STORES = { spotify: 'Spotify', apple: 'Apple Music', itunes: 'iTunes', amazon: 'Amazon Music', youtubeMusic: 'YouTube', tidal: 'Tidal', deezer: 'Deezer', bandcamp: 'Bandcamp', pandora: 'Pandora', iheart: 'iHeartRadio', soundcloud: 'SoundCloud', napster: 'Napster', audiomack: 'Audiomack', anghami: 'Anghami', trebel: 'Trebel', kkbox: 'KKBOX', nina: 'Nina' };
 const TYPES = { single: 'Single', ep: 'EP', album: 'Album', compile: 'Compilation' };
 const ytId = (v) => { const t = String(v || '').trim(); const m = t.match(/(?:youtu\.be\/|youtube(?:-nocookie)?\.com\/(?:watch\?(?:[^#]*&)?v=|embed\/|shorts\/|live\/))([\w-]{11})/) || t.match(/^([\w-]{11})$/); return m ? m[1] : ''; };
@@ -451,9 +453,9 @@ function popHtml() {
   const free = Object.keys(STORES).filter((k) => !D.links[k] || k === p.store);
   const sel = p.kind === 'custom' ? 'custom' : p.store;
   return `<div class="pop">
+    <input class="field" id="purl" placeholder="Paste the link" value="${esc(p.url || '')}">
     <select class="field" id="pstore">${free.map((k) => `<option value="${k}" ${sel === k ? 'selected' : ''}>${esc(STORES[k])}</option>`).join('')}<option value="custom" ${sel === 'custom' ? 'selected' : ''}>Other…</option></select>
     <input class="field" id="pname" placeholder="Name (e.g. Beatport)" value="${esc(p.name || '')}" ${sel === 'custom' ? '' : 'hidden'}>
-    <input class="field" id="purl" placeholder="https://…" value="${esc(p.url || '')}">
     <div class="acts"><button class="btn small" id="pcancel">Cancel</button><button class="btn small primary" id="pok">Done</button></div></div>`;
 }
 function drawEditor() {
@@ -524,6 +526,18 @@ function drawEditor() {
   e.querySelectorAll('[data-editc]').forEach((n) => (n.onclick = () => { const i = +n.dataset.editc; D.pop = { kind: 'custom', idx: i, name: D.custom[i].name, url: D.custom[i].url }; drawEditor(); $('purl').focus(); }));
   e.querySelectorAll('[data-add]').forEach((n) => (n.onclick = () => { const free = Object.keys(STORES).find((k) => !D.links[k]); D.pop = free ? { kind: 'store', store: free, url: '' } : { kind: 'custom', name: '', url: '' }; drawEditor(); $('purl').focus(); }));
   on('pstore', 'change', (x) => { D.pop.url = $('purl').value; if (x.target.value === 'custom') { D.pop.kind = 'custom'; D.pop.name = $('pname').value; } else { D.pop.kind = 'store'; D.pop.store = x.target.value; } drawEditor(); });
+  on('purl', 'input', () => {
+    const p = D.pop, found = readLink($('purl').value), pick = $('pstore'), name = $('pname');
+    if (!found) return;
+    const store = found.store && STORES[found.store] ? found.store : 'custom';
+    if (![...pick.options].some((o) => o.value === store)) {
+      pick.add(new Option(STORES[store], store), pick.options[pick.options.length - 1]);
+      toast(`This replaces the current ${STORES[store]} link.`);
+    }
+    pick.value = store; name.hidden = store !== 'custom';
+    if (store === 'custom') { p.kind = 'custom'; if (!name.value || name.value === p.guess) name.value = p.guess = found.name; }
+    else { p.kind = 'store'; p.store = store; }
+  });
   on('pcancel', 'click', () => { D.pop = null; drawEditor(); });
   on('pok', 'click', () => {
     const p = D.pop, url = $('purl').value.trim();
