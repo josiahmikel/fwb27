@@ -70,7 +70,7 @@ test('older pages are read too, and an album that opens on a video shows its sti
     return new Response(JSON.stringify(body));
   };
   assert.deepEqual((await makeApi({ token: 't', fetch }).recent()).map((p) => p.image), ['https://cdn/still.jpg', 'https://cdn/2.jpg']);
-  assert.equal(asked.length, 4);
+  assert.equal(asked.filter((u) => !u.includes('/collaborators')).length, 4);
 });
 
 test('the key is never sent to another host', async () => {
@@ -92,4 +92,22 @@ test('accepted collab posts are listed with your own, and their absence stops no
   assert.deepEqual((await api.recent()).map((p) => p.id), ['mine', 'collab', 'older']);
   refused = true;
   assert.deepEqual((await api.recent()).map((p) => p.id), ['mine', 'older']);
+});
+
+test('collab posts carry everyone’s name, the owner first, and each post is asked about once', async () => {
+  const item = (id, day, username) => ({ id, username, media_type: 'IMAGE', media_url: `https://cdn/${id}.jpg`, permalink: 'p', timestamp: `2027-01-0${day}T20:00:00+0000` });
+  const asked = [];
+  const fetch = async (url) => {
+    asked.push(url);
+    const body = url.includes('assigned') ? { data: [{ id: '9', username: 'label' }] }
+      : url.includes('/collaborators') ? { data: url.includes('/mine/') ? [{ username: 'friend', invite_status: 'Accepted' }, { username: 'maybe', invite_status: 'Pending' }] : [] }
+      : url.includes('collaborative_media') ? { data: [item('theirs', 6, 'artist')] } : { data: [item('mine', 7, 'label'), item('solo', 5, 'label')] };
+    return new Response(JSON.stringify(body));
+  };
+  const posts = await makeApi({ token: 't', fetch }).recent();
+  assert.deepEqual(posts.map((p) => p.names), [['label', 'friend'], ['artist', 'label'], undefined]);
+  asked.length = 0;
+  const again = await makeApi({ token: 't', fetch }).recent({ known: new Map(posts.map((p) => [p.id, p])) });
+  assert.deepEqual(again, posts);
+  assert.ok(!asked.some((u) => u.includes('/collaborators')));
 });

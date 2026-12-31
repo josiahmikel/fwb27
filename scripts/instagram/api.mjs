@@ -32,9 +32,9 @@ export function makeApi({ token, fetch = globalThis.fetch, sleep = (ms) => new P
     account,
     userId,
     // what shows on the profile: your own posts, and other accounts' posts you accepted as a collaborator. Newest first.
-    async recent(most = 300) {
+    async recent({ most = 300, known = new Map() } = {}) {
       const still = (m) => (m?.media_type === 'VIDEO' ? m.thumbnail_url : m?.media_url) || '';
-      const id = await userId();
+      const { id, username: me } = await account();
       const list = async (edge, fields) => {
         const all = [];
         let url = `${HOST}/${VERSION}/${id}/${edge}?fields=${fields}&limit=50`;
@@ -43,18 +43,32 @@ export function makeApi({ token, fetch = globalThis.fetch, sleep = (ms) => new P
           for (const m of page.data || []) {
             const cover = m.media_type === 'CAROUSEL_ALBUM' && m.children?.data?.[0];
             const clip = cover || m, reel = clip.media_type === 'VIDEO', video = reel && clip.media_url;   // Instagram withholds it for licensed music
-            all.push({ id: m.id, caption: m.caption || '', image: still(clip), url: m.permalink, at: new Date(m.timestamp).toISOString(), ...(reel ? { reel } : {}), ...(video ? { video } : {}) });
+            all.push({ id: m.id, caption: m.caption || '', image: still(clip), url: m.permalink, at: new Date(m.timestamp).toISOString(), ...(reel ? { reel } : {}), ...(video ? { video } : {}), by: m.username });
           }
           url = page.paging?.next;
         }
         return all;
       };
-      const fields = 'id,caption,media_type,media_url,thumbnail_url,permalink,timestamp';
+      const fields = 'id,caption,media_type,media_url,thumbnail_url,permalink,timestamp,username';
       const mine = await list('media', fields + ',children{media_type,media_url,thumbnail_url}');
       let shared = [];
       try { shared = await list('collaborative_media', fields); }
       catch (e) { console.log('Could not read collab posts: ' + e.message); }
-      return [...mine, ...shared].sort((a, b) => b.at.localeCompare(a.at)).slice(0, most);
+      // everyone on a collab post, the owner first. Only the owner may list collaborators, so another account's post is it and you.
+      const others = async (post) => {
+        if (known.has(post.id)) return known.get(post.id).names;
+        try {
+          const found = (await call(`${HOST}/${VERSION}/${post.id}/collaborators`)).data || [];
+          const accepted = found.filter((c) => c.invite_status !== 'Pending').map((c) => c.username).filter(Boolean);
+          return accepted.length ? [me, ...accepted] : undefined;
+        } catch (e) { console.log('Could not read a post’s collaborators: ' + e.message); }
+      };
+      const all = [];
+      for (const [posts, theirs] of [[mine, false], [shared, true]]) for (const { by, ...post } of posts) {
+        const names = theirs ? (by ? [by, me] : undefined) : await others(post);
+        all.push(names ? { ...post, names } : post);
+      }
+      return all.sort((a, b) => b.at.localeCompare(a.at)).slice(0, most);
     },
     // a video's bytes go straight to Instagram, so it never has to be public anywhere else
     async createVideo(bytes, caption) {
