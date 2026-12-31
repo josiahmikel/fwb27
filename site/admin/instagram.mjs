@@ -147,9 +147,12 @@ const STYLE = `<style>
   .ig .sh b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
   .ig .sh .x { position: static; flex: none; }
   .ig .post { border-radius: 12px; overflow: hidden; background: var(--bg); }
+  .ig .btn.busy::before { content: ''; display: inline-block; width: 10px; height: 10px; margin-right: 6px; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; vertical-align: -1px; animation: ig-spin .8s linear infinite; }
+  @keyframes ig-spin { to { transform: rotate(360deg); } }
   .ig .who { display: flex; gap: 10px; align-items: center; padding: 9px 12px; font-size: 14px; }
   .ig .dot { width: 26px; height: 26px; border-radius: 50%; background: #3a3a3c; object-fit: cover; }
   .ig .shot img, .ig .shot video, .ig .shot .nopic { display: block; width: 100%; height: auto; border-radius: 0; }
+  .ig .shot [data-fit]:not(.ready) { visibility: hidden; }
   .ig .shot iframe { display: block; width: 100%; border: 0; }
   .ig .shot .drive { position: relative; overflow: hidden; aspect-ratio: 4 / 5; }
   .ig .shot .drive iframe { position: absolute; left: 0; top: 0; width: 200%; height: 200%; transform: scale(.5); transform-origin: 0 0; }
@@ -192,11 +195,19 @@ const STATUS = { scheduled: 'Scheduled', posted: 'Posted', skipped: 'Skipped', a
 const player = (id) => `<div class="drive" data-fit="${driveStill(id)}"><iframe src="${drivePlayer(id)}" title="Video preview" allow="autoplay; fullscreen"></iframe></div>`;
 // only the video of Instagram's embed shows: its header and footer are clipped away
 const embed = (url, still) => `<div class="clip" data-fit="${esc(still)}"><iframe class="embed" src="${esc(instagramPlayer(url))}" title="Instagram post" allow="autoplay; fullscreen" scrolling="no"></iframe></div>`;
+// a player stays hidden until it has its shape and has loaded, so it is never seen changing
 const fit = (root) => root.querySelectorAll('[data-fit]').forEach((el) => {
-  const still = new Image();
-  still.referrerPolicy = 'no-referrer';
-  still.onload = () => { el.style.aspectRatio = `${still.naturalWidth} / ${still.naturalHeight}`; };
-  still.src = el.dataset.fit;
+  const shaped = new Promise((done) => {
+    const still = new Image();
+    still.referrerPolicy = 'no-referrer';
+    still.onload = () => { el.style.aspectRatio = `${still.naturalWidth} / ${still.naturalHeight}`; done(); };
+    still.onerror = done;
+    still.src = el.dataset.fit;
+  });
+  const frame = el.querySelector('iframe');
+  // another site's page paints a moment after it loads; the timer covers one that never says it has
+  const loaded = frame && new Promise((done) => { frame.addEventListener('load', () => setTimeout(done, 500)); setTimeout(done, 6000); });
+  Promise.all([shaped, loaded]).then(() => el.classList.add('ready'));
 });
 const KIND = { auto: 'Auto', yours: 'Yours', live: 'Posted' };
 const longDate = (d) => new Date(d + 'T12:00:00Z').toLocaleDateString('en-US', { timeZone: 'UTC', weekday: 'short', month: 'short', day: 'numeric' });
@@ -311,7 +322,7 @@ export async function panel(ctx) {
       side.hidden = false; document.body.classList.add('inspecting');
       const usernames = [ctx.account, ...Object.values(ctx.handles), ...(feed || []).flatMap((p) => p.names || [])];
       side.innerHTML = `<div class="sh"><span class="note">${esc(longDate(e.date))}, ${esc(e.time)}</span><i class="mark live">Posted</i><span class="grow"></span><button class="x" type="button" data-ig-act="close" aria-label="Close">×</button></div>
-        <div class="post"><div class="who"><img class="dot" src="ig-avatar.jpg" alt=""><b>${esc((e.names || [ctx.account]).join(' + '))}</b></div><div class="shot">${e.play ? `<video src="${esc(e.play)}" poster="${esc(source(e))}" controls playsinline preload="none"></video>` : e.reel && instagramPlayer(e.url) ? embed(e.url, source(e)) : thumb(e)}</div></div>
+        <div class="post"><div class="who"><img class="dot" src="ig-avatar.jpg" alt=""><b>${esc((e.names || [ctx.account]).join(' + '))}</b></div><div class="shot">${e.play ? `<video data-fit="${esc(source(e))}" src="${esc(e.play)}" poster="${esc(source(e))}" controls playsinline preload="none"></video>` : e.reel && instagramPlayer(e.url) ? embed(e.url, source(e)) : thumb(e)}</div></div>
         <p class="said">${esc(mentions(e.caption, usernames))}</p>
         <div class="acts"><a class="btn small" href="${esc(e.url)}" target="_blank" rel="noopener noreferrer">Open on Instagram</a></div>`;
       q('[data-ig-act="close"]', side).onclick = close;
@@ -343,7 +354,7 @@ export async function panel(ctx) {
       <div class="two"><label class="f">Date<input class="field" type="date" id="ig-date" value="${e.date}" ${dis}></label><label class="f">Time (Pacific)<input class="field" type="time" id="ig-at" value="${e.time}" ${dis}></label></div>
       ${release ? artistNames(release.artist).map((n) => `<label class="f">${esc(n)} on Instagram<input class="field" data-handle="${esc(n.toLowerCase())}" value="${esc(ctx.handles[n.toLowerCase()] || '')}" placeholder="username, without @" autocapitalize="off" spellcheck="false" ${off}></label>`).join('') : ''}
       <div class="acts">${done ? '' : btn('save', isNew ? 'Add to calendar' : 'Save', 'primary')}
-        ${done || isNew ? '' : unsure ? btn('posted', 'It posted') + btn('again', 'Post again') : btn('now', 'Post now', '', lockedEdit || !connected || (!own && !e.live) ? 'disabled' : '') + btn('skip', e.status === 'skipped' ? 'Put back' : 'Skip')}
+        ${done || isNew ? '' : unsure ? btn('posted', 'It posted') + btn('again', 'Post again') : btn('now', e.asked ? 'Posting…' : 'Post now', e.asked ? 'busy' : '', e.asked || lockedEdit || !connected || (!own && !e.live) ? 'disabled' : '') + btn('skip', e.status === 'skipped' ? 'Put back' : 'Skip')}
         ${!own && e.kind === 'yours' && !done ? btn('original', 'Use release original', '', mineDis) : ''}
         ${isNew || e.status === 'posting' ? '' : btn('delete', 'Delete', 'danger', !canEdit || (own ? locked : !e.key) ? 'disabled' : '')}</div>`;
     fill();
@@ -407,11 +418,12 @@ export async function panel(ctx) {
     const actions = {
       close: () => close(),
       save: () => pastOk() && run(async () => { selected = await saveAll(); saved(); }, 'Saved.'),
-      now: () => confirm('Post this to Instagram now? It will be public.') && run(async () => {
+      // grey from the first click, so it is not pressed twice while saving
+      now: () => confirm('Post this to Instagram now? It will be public.') && busy(q('[data-ig-act="now"]', side), () => run(async () => {
         const id = await saveAll(), at = new Date().toISOString();
         saved(); selected = id;
         if (own) await setPlanner((p) => { patch(p.posts[id], { now: at, skip: null, resolve: null }); }); else await setRelease(id, { now: at, skip: null, resolve: null });
-      }, own ? 'It will post in about 15 to 30 minutes.' : 'It will post in a few minutes.'),
+      }, own ? 'It will post in about 15 to 30 minutes.' : 'It will post in a few minutes.')),
       skip: () => run(async () => {
         const skip = e.status === 'skipped' ? null : true;
         if (own) await setPlanner((p) => { patch(p.posts[e.key], { skip, now: null, resolve: null }); }); else await setRelease(e.key, { skip, now: null, resolve: null });
@@ -430,6 +442,11 @@ export async function panel(ctx) {
         }
         close();
       }, 'Deleted.'),
+    };
+    const busy = async (button, work) => {
+      button.disabled = true; button.classList.add('busy'); button.textContent = 'Posting…';
+      await work();
+      if (button.isConnected) { button.disabled = false; button.classList.remove('busy'); button.textContent = 'Post now'; }   // saving failed
     };
     const resolve = (action, message) => run(() => mark(action), message);
     const mark = async (action) => {

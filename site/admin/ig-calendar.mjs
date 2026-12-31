@@ -39,6 +39,11 @@ export function entries({ releaseRows, planner, state, now, removed = {}, feed =
       draggable: !['posted', 'posting'].includes(status),
     });
   }
+  // asked to go out and not yet picked up by the job
+  for (const e of list) {
+    const asked = (e.source === 'own' ? planner.posts?.[e.key] : e.source === 'release' ? removed[e.key] : null)?.now;
+    if (e.status === 'posting' || (e.status === 'scheduled' && asked && asked !== state.posts?.[e.key]?.used)) e.asked = true;
+  }
   // what is really on Instagram wins over the planner's own record of the same post
   // the calendar looks back only at what is really on Instagram, which comes from the feed below: an automatic
   // post whose time has passed is dropped, unless it still needs the owner to look

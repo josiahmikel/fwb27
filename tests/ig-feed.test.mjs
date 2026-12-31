@@ -118,3 +118,12 @@ test('an automatic post whose time has passed leaves the calendar, posted or not
   const list = entries({ releaseRows: rows, planner: { posts: {}, replaced: {} }, state: { posts: {} }, now: NOW, feed: [POST], enabled: false });
   assert.deepEqual(list.filter((e) => e.source === 'release').map((e) => e.id).sort(), ['ask', 'later']);
 });
+
+test('a post already asked to go out says so until the job has done it', () => {
+  const at = '2027-01-08T19:59:00.000Z', post = (more) => ({ date: '2027-01-08', time: '10:00', caption: 'c', image: 'x', ...more });
+  const row = { id: 'upc:1', key: 'upc:1', title: 't', artist: 'A', cover: 'c', live: true, group: 'queue', status: '', reason: '', at: NOW + HOUR };
+  const list = (state, asked = true) => Object.fromEntries(entries({ releaseRows: [row], planner: { posts: { 'own:1': post(asked ? { now: at } : {}) }, replaced: {} }, state: { posts: state }, now: NOW, removed: asked ? { 'upc:1': { now: at } } : {} }).map((e) => [e.id, Boolean(e.asked)]));
+  assert.deepEqual(list({}), { 'own:1': true, 'upc:1': true });
+  assert.deepEqual(list({}, false), { 'own:1': false, 'upc:1': false });
+  assert.equal(list({ 'own:1': { status: 'failed', used: at } })['own:1'], false);
+});
