@@ -2,11 +2,12 @@
   "seededAt": null,
   "posts": {
     "upc:610405187062": {
-      "status": "posting",
+      "status": "posted",
       "attempts": 0,
       "sig": "91d98e62",
       "at": "2026-12-31T00:03:15.061Z",
-      "used": "2026-12-31T00:02:59.000Z"
+      "used": "2026-12-31T00:02:59.000Z",
+      "mediaId": "17966096100270839"
     }
   }
 }
