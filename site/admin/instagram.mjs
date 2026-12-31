@@ -88,6 +88,18 @@ const STYLE = `<style>
   .ig .month-nav { display: inline-flex; align-items: center; gap: 8px; margin-left: 8px; }
   .ig .month-nav b { min-width: 130px; text-align: center; font-weight: 550; }
   .ig h4 { margin: 20px 0 8px; font-size: 14px; font-weight: 600; }
+  .ig .board { display: grid; grid-template-columns: minmax(0, 1fr) 264px; gap: 24px; align-items: start; }
+  .ig .upnext { display: grid; gap: 6px; }
+  .ig .upnext h4 { margin: 0 0 4px; }
+  .ig .soon-post { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 6px 8px 6px 6px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); text-align: left; cursor: pointer; }
+  .ig .soon-post:hover { background: var(--raise); }
+  .ig .soon-post img, .ig .soon-post .nopic { width: 40px; height: 40px; border-radius: 4px; object-fit: cover; background: #3a3a3f; }
+  .ig .soon-post span { display: grid; min-width: 0; }
+  .ig .soon-post b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 550; font-size: 13px; }
+  .ig .soon-post small { color: var(--ink2); font-size: 12px; font-variant-numeric: tabular-nums; }
+  body.inspecting .ig .board { grid-template-columns: minmax(0, 1fr); }
+  body.inspecting .ig .upnext { display: none; }
+  @media (max-width: 1200px) { .ig .board { grid-template-columns: minmax(0, 1fr); } }
   .ig .settings { display: flex; flex-wrap: wrap; gap: 14px; align-items: flex-end; padding: 16px; margin-bottom: 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
   .ig .settings[hidden] { display: none; }
   .ig .settings label { display: grid; gap: 4px; font-size: 12px; color: var(--ink2); }
@@ -97,7 +109,7 @@ const STYLE = `<style>
   .ig .week, .ig .month { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); }
   .ig .month { gap: 1px; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: var(--line); }
   .ig .week span { font-size: 12px; color: var(--ink2); padding: 0 8px 6px; }
-  .ig .day { min-height: 116px; padding: 6px; background: var(--surface); display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+  .ig .day { aspect-ratio: 1 / 1.12; min-height: 104px; overflow: hidden; padding: 6px; background: var(--surface); display: flex; flex-direction: column; gap: 5px; min-width: 0; }
   .ig .day.out { background: var(--bg); }
   .ig .day.out > * { opacity: .45; }
   .ig .day.today { box-shadow: inset 0 2px 0 var(--ink); }
@@ -118,6 +130,12 @@ const STYLE = `<style>
   .ig .mark { font-style: normal; font-size: 10px; font-weight: 600; padding: 1px 5px; border-radius: 99px; white-space: nowrap; }
   .ig .mark.auto { background: rgba(255,255,255,.12); color: var(--ink2); }
   .ig .mark.yours { background: var(--yours); color: #fff; }
+  .ig .day .chip-post.solo { position: relative; flex: 1; min-height: 0; padding: 0; overflow: hidden; }
+  .ig .day .chip-post.solo img, .ig .day .chip-post.solo .nopic { position: absolute; inset: 0; width: 100%; max-width: none; height: 100%; aspect-ratio: auto; }
+  .ig .day .chip-post.solo .txt { position: absolute; left: 0; right: 0; bottom: 0; padding: 16px 7px 5px; background: linear-gradient(transparent, rgba(0,0,0,.85)); color: #d6d6da; }
+  .ig .day .chip-post.solo .txt b { color: #fff; }
+  .ig .day .chip-post:not(.solo) { flex-direction: row; gap: 6px; }
+  .ig .day .chip-post:not(.solo) img, .ig .day .chip-post:not(.solo) .nopic { width: 30px; flex: none; }
   .ig .tray { display: flex; flex-wrap: wrap; gap: 6px; }
   .ig .side { position: fixed; top: 0; right: 0; bottom: 0; width: min(var(--panel), 100%); z-index: 15; overflow-y: auto; padding: 18px 20px 30px; background: var(--surface); border-left: 1px solid var(--line); display: grid; align-content: start; gap: 12px; }
   .ig .side[hidden] { display: none; }
@@ -133,6 +151,10 @@ const STYLE = `<style>
   .ig .two { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
   .ig .acts { display: flex; flex-wrap: wrap; gap: 6px; }
   @media (max-width: 800px) {
+    .ig .day { aspect-ratio: auto; }
+    .ig .day .chip-post.solo { position: static; flex: none; padding: 4px; }
+    .ig .day .chip-post.solo img, .ig .day .chip-post.solo .nopic { position: static; width: 44px; height: 44px; }
+    .ig .day .chip-post.solo .txt { position: static; padding: 0; background: none; color: var(--ink2); }
     .ig .chip-post { flex-direction: row; gap: 10px; align-items: center; }
     .ig .chip-post img, .ig .nopic { width: 44px; flex: none; }
     .ig .tray .chip-post { width: 100%; }
@@ -177,7 +199,7 @@ export async function panel(ctx) {
         readRepoJson(conn, FILE, {}), readRepoJson(conn, 'data/instagram-state.json', state), readRepoJson(conn, 'data/instagram-token.enc.json', null),
       ]);
       autopost = ov.autopost || {}; state = st; connected = Boolean(token);
-    } catch (e) { show(`<div class="ig"><p class="note">Could not read from GitHub: ${esc(e.message)}</p></div>`); return; }
+    } catch (e) { show(`<div class="ig"><div class="pagehead"><h1>Schedule</h1></div><p class="blank">Could not read from GitHub (${esc(e.message)}). Check the connection in Settings, then open Schedule again.</p></div>`); return; }
     try { planner = await readPlanner({ conn, password }); } catch (e) { locked = e.message; }
   }
   const now = Date.now();
@@ -190,14 +212,16 @@ export async function panel(ctx) {
 
   const source = (e) => (e.image ? pictures.get(e.image) || '' : e.cover ? coverSrc(e.cover) : '');
   const thumb = (e) => (e.image || e.cover ? `<img ${source(e) ? `src="${esc(source(e))}"` : ''} ${e.image ? `data-pic="${esc(e.image)}"` : ''} alt="">` : '<span class="nopic"></span>');
-  const chip = (e) => `<button type="button" class="chip-post ${e.status}" data-id="${esc(e.id)}" draggable="${canEdit && e.draggable}" aria-pressed="${e.id === selected}" title="${esc(e.title)} · ${STATUS[e.status]}">
+  const chip = (e, extra = '') => `<button type="button" class="chip-post ${e.status} ${extra}" data-id="${esc(e.id)}" draggable="${canEdit && e.draggable}" aria-pressed="${e.id === selected}" title="${esc(e.title)} · ${STATUS[e.status]}">
       ${thumb(e)}<span class="txt"><b>${esc(e.title)}</b><span>${esc(e.time)} <i class="mark ${e.kind}">${e.kind === 'auto' ? 'Auto' : 'Yours'}</i></span>${e.status === 'scheduled' ? '' : `<span class="st">${STATUS[e.status]}</span>`}</span></button>`;
   const byDate = (d) => list.filter((e) => e.date === d);
   const today = laDate(now);
   const cell = (d) => `<div class="day ${d.inMonth ? '' : 'out'} ${d.date === today ? 'today' : ''} ${byDate(d.date).length ? '' : 'empty-day'}" data-date="${d.date}">
-      <div class="num"><span class="n">${Number(d.date.slice(8))}</span><span class="full">${longDate(d.date)}</span><button type="button" class="add" data-add="${d.date}" aria-label="New post on ${longDate(d.date)}" ${ownOff}>+</button></div>${byDate(d.date).map(chip).join('')}</div>`;
+      <div class="num"><span class="n">${Number(d.date.slice(8))}</span><span class="full">${longDate(d.date)}</span><button type="button" class="add" data-add="${d.date}" aria-label="New post on ${longDate(d.date)}" ${ownOff}>+</button></div>${byDate(d.date).map((e) => chip(e, byDate(d.date).length === 1 ? 'solo' : '')).join('')}</div>`;
   const title = new Date(month + '-15T12:00:00Z').toLocaleDateString('en-US', { timeZone: 'UTC', month: 'long', year: 'numeric' });
   const undated = list.filter((e) => !e.date);
+  const coming = list.filter((e) => e.date >= today && ['scheduled', 'attention', 'posting'].includes(e.status)).slice(0, 8);
+  const queueRow = (e) => `<button type="button" class="soon-post" data-open="${esc(e.id)}">${thumb(e)}<span><b>${esc(e.title)}</b><small>${esc(longDate(e.date))}, ${esc(e.time)}</small></span><i class="mark ${e.kind}">${e.kind === 'auto' ? 'Auto' : 'Yours'}</i></button>`;
   const notes = [
     canEdit ? '' : password ? 'View only. Connect GitHub in Settings to change the calendar.' : 'View only. Unlock, then connect GitHub in Settings, to change the calendar.',
     canEdit && !connected ? 'Instagram is not connected yet.' : '',
@@ -214,9 +238,11 @@ export async function panel(ctx) {
       <label>Default time (Pacific)<input class="field" type="time" id="ig-time" value="${esc(settings.defaultTime)}" ${off}></label>
       <label class="wide">Default release caption<textarea class="field" id="ig-caption" rows="3" ${off}>${esc(settings.caption)}</textarea></label>
       <button class="btn primary" id="ig-save" type="button" ${off}>Save</button></div>
+    <div class="board"><div class="cal">
     <div class="week">${WEEK.map((d) => `<span>${d}</span>`).join('')}</div>
     <div class="month">${monthGrid(month).flat().map(cell).join('')}</div>
-    ${undated.length ? `<h4>No date yet</h4><div class="tray">${undated.map(chip).join('')}</div>` : ''}
+    ${undated.length ? `<h4>No date yet</h4><div class="tray">${undated.map((e) => chip(e)).join('')}</div>` : ''}
+    </div><div class="upnext"><h4>Up next</h4>${coming.map(queueRow).join('') || '<p class="note">Nothing scheduled. Use + New post to plan one.</p>'}</div></div>
     <aside class="side" hidden></aside></div>`);
   if (!shown) return;
 
@@ -355,6 +381,7 @@ export async function panel(ctx) {
     }
   };
 
+  all('[data-open]').forEach((b) => (b.onclick = () => { selected = b.dataset.open; open(); }));
   q('#ig-prev').onclick = () => { month = shiftMonth(month, -1); again(); };
   q('#ig-next').onclick = () => { month = shiftMonth(month, 1); again(); };
   q('#ig-today').onclick = () => { month = today.slice(0, 7); again(); };

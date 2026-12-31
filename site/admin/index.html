@@ -42,7 +42,7 @@ textarea.field { height: auto; padding: 8px 10px; resize: vertical; }
 #app { display: grid; grid-template-columns: var(--side) minmax(0, 1fr); min-height: 100vh; }
 .nav { position: sticky; top: 0; height: 100vh; display: flex; flex-direction: column; gap: 2px; padding: 16px 10px; border-right: 1px solid var(--line); background: var(--surface); }
 .brand { padding: 2px 10px 18px; font-size: 14px; font-weight: 650; letter-spacing: -.01em; }
-.nav button, .nav a { display: flex; align-items: center; justify-content: space-between; height: 32px; padding: 0 10px; border: 0; border-radius: 7px; background: none; color: var(--ink2); font-size: 14px; text-align: left; text-decoration: none; cursor: pointer; }
+.nav button, .nav a { display: flex; align-items: center; gap: 9px; height: 32px; padding: 0 10px; border: 0; border-radius: 7px; background: none; color: var(--ink2); font-size: 14px; text-align: left; text-decoration: none; cursor: pointer; }
 .nav button:hover, .nav a:hover { color: var(--ink); background: var(--raise); }
 .nav button[aria-current="page"] { background: var(--raise); color: var(--ink); font-weight: 550; }
 main { min-width: 0; padding: 0 28px 72px; }
@@ -153,7 +153,7 @@ dt { color: var(--ink2); } dd { overflow-wrap: anywhere; }
 
 @media (max-width: 1100px) { body.inspecting main { padding-right: 28px; } }
 @media (max-width: 800px) {
-  #app { grid-template-columns: minmax(0, 1fr); }
+  #app { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr; }
   .nav { position: static; height: auto; flex-direction: row; flex-wrap: wrap; padding: 8px; border-right: 0; border-bottom: 1px solid var(--line); }
   .brand, .nav .grow { display: none; }
   main, body.inspecting main { padding: 0 14px 60px; }
@@ -164,6 +164,40 @@ dt { color: var(--ink2); } dd { overflow-wrap: anywhere; }
   .line.release > :nth-child(3), .line.release > :nth-child(4) { display: none; }
   .line.artist-row { grid-template-columns: minmax(0, 1fr) auto; }
   .form { grid-template-columns: 1fr; }
+}
+/* polish */
+.nav svg { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; }
+.nav button b { margin-left: auto; font-size: 11px; font-weight: 600; color: var(--warn); font-variant-numeric: tabular-nums; }
+.pagehead { min-height: 68px; }
+.pagehead h1 { font-size: 20px; }
+.next { display: grid; grid-template-columns: 132px minmax(0, 1fr) auto; gap: 20px; align-items: center; width: 100%; margin-bottom: 32px; padding: 16px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); text-align: left; cursor: pointer; }
+.next:hover { background: var(--raise); }
+.next .art { display: grid; place-items: center; aspect-ratio: 1; border-radius: 6px; overflow: hidden; background: var(--raise); color: var(--ink2); font-size: 12px; }
+.next .art img { width: 100%; height: 100%; object-fit: cover; }
+.next > span:nth-child(2) { display: grid; gap: 2px; min-width: 0; }
+.next strong { font-size: 24px; line-height: 1.2; letter-spacing: -.02em; overflow-wrap: anywhere; }
+.next em { font-style: normal; color: var(--ink2); }
+.next .due { display: grid; justify-items: end; gap: 2px; padding-right: 6px; white-space: nowrap; }
+.next .due strong { color: var(--warn); }
+.year { margin: 28px 0 12px; font-size: 13px; font-weight: 600; color: var(--ink2); }
+.year:first-of-type { margin-top: 0; }
+.flag { color: var(--warn); }
+#editor:not([hidden]) { animation: slide .18s ease-out; }
+@keyframes slide { from { transform: translateX(24px); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { #editor:not([hidden]) { animation: none; } }
+.ebody h3 { margin: 22px -20px 10px; padding: 18px 20px 0; border-top: 1px solid var(--line); }
+.links { border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+.link { display: grid; grid-template-columns: 120px minmax(0, 1fr) auto; align-items: center; gap: 10px; min-height: 36px; padding: 0 6px 0 12px; }
+.link + .link { border-top: 1px solid var(--line); }
+.link button.open { grid-column: span 2; display: grid; grid-template-columns: 120px minmax(0, 1fr); gap: 10px; align-items: center; min-height: 36px; min-width: 0; border: 0; background: none; text-align: left; cursor: pointer; }
+.link button.open span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.link button.open span:last-child { color: var(--ink2); font-size: 12px; }
+.line.artist-row { grid-template-columns: 34px minmax(140px, 1.2fr) 90px minmax(160px, 1fr) 150px; }
+.line.artist-row img, .line.artist-row .noart { width: 34px; height: 34px; border-radius: 50%; }
+@media (max-width: 800px) {
+  .next { grid-template-columns: 76px minmax(0, 1fr); }
+  .next .due { grid-column: 2; justify-items: start; }
+  .line.artist-row { grid-template-columns: 34px minmax(0, 1fr) auto; }
 }
 </style>
 </head>
@@ -180,10 +214,10 @@ dt { color: var(--ink2); } dd { overflow-wrap: anywhere; }
 <div id="app" hidden>
   <nav class="nav" aria-label="Sections">
     <p class="brand">Friends With Bears</p>
-    <button data-page="releases" aria-current="page">Releases</button>
-    <button data-page="instagram">Schedule</button>
-    <button data-page="artists">Artists</button>
-    <button data-page="settings">Settings</button>
+    <button data-page="releases" title="Shortcut: 1" aria-current="page"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6"/><circle cx="8" cy="8" r="1.6"/></svg><span>Releases</span><b id="nsoon"></b></button>
+    <button data-page="instagram" title="Shortcut: 2"><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="2.5" y="3" width="11" height="10.5" rx="2"/><path d="M2.5 6.5h11M5.5 1.8v2.4M10.5 1.8v2.4"/></svg><span>Schedule</span></button>
+    <button data-page="artists" title="Shortcut: 3"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="5.5" r="2.7"/><path d="M2.8 14c.6-2.9 2.6-4.3 5.2-4.3s4.6 1.4 5.2 4.3"/></svg><span>Artists</span></button>
+    <button data-page="settings" title="Shortcut: 4"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 5h6M11.5 5h2M2.5 11h2M7.5 11h6"/><circle cx="10" cy="5" r="1.6"/><circle cx="6" cy="11" r="1.6"/></svg><span>Settings</span></button>
     <span class="grow"></span>
     <a href="../" target="_blank" rel="noopener">Open site</a>
     <button id="refresh" type="button">Sync</button>
@@ -384,21 +418,28 @@ function orderedReleases() {
 }
 let D = null;    // the release being edited: { src (raw), isNew, title, artist, type, date, genre, cover, tracks: [], links: {}, custom: [], hidden }
 function openEditor(key) {
+  if (dirty() && !confirm('Discard your changes to this release?')) return;
   const src = key ? allRaw().find((r) => keyOf(r) === key) : null;
   const e = src ? effective(src) : { title: '', artist: '', type: 'single', date: new Date().toISOString().slice(0, 10), genre: '', cover: '', tracks: [], links: {}, customLinks: [], hidden: false };
   D = { src, isNew: !src, title: e.title || '', artist: e.artist || '', type: (e.type || 'single').toLowerCase(), date: e.date || '', genre: e.genre || '', cover: e.cover || '', tracks: [...(e.tracks || [])], links: { ...e.links }, custom: (e.customLinks || []).map((l) => ({ ...l })), hidden: !!e.hidden, accent: e.accent || '', noPreviews: !!e.noPreviews, videos: (e.videos || []).map((v) => ({ title: v.title || '', url: v.url || (v.id ? 'https://youtu.be/' + v.id : '') })), pop: null };
-  drawEditor(); $('editor').hidden = false; pvDrawer(true);
+  D.snap = snapshot(); drawEditor(); $('editor').hidden = false; pvDrawer(true);
 }
-function closeEditor() { $('editor').hidden = true; D = null; pvDrawer(false); }
+const snapshot = () => { const { snap, src, pop, showUrl, ...edits } = D; return JSON.stringify(edits); };
+const dirty = () => Boolean(D) && snapshot() !== D.snap;
+function closeEditor() {
+  if (dirty() && !confirm('Discard your changes to this release?')) return false;
+  $('editor').hidden = true; D = null; pvDrawer(false); return true;
+}
 function pvDrawer(on) { document.body.classList.toggle('inspecting', !!on); if (!on) document.querySelectorAll('.rel, button.line').forEach((n) => n.setAttribute('aria-pressed', 'false')); }
 
 function linkChips() {
-  const chips = [];
-  for (const k of Object.keys(STORES).concat(Object.keys(D.links).filter((k) => !STORES[k]))) if (D.links[k]) chips.push(`<button class="lk" data-edit="${esc(k)}">${esc(STORES[k] || k)}<span class="ic" data-rm="${esc(k)}" title="Remove">×</span></button>`);
-  if (!D.links.spotify) chips.push(`<button class="lk auto" data-edit="spotify" title="Spotify has no direct link yet, so the site shows a Spotify search">Spotify (search)</button>`);
-  D.custom.forEach((l, i) => chips.push(`<button class="lk" data-editc="${i}">${esc(l.name)}<span class="ic" data-rmc="${i}" title="Remove">×</span></button>`));
-  chips.push('<button class="lk add" data-add="1">+ Add link</button>');
-  return chips.join('');
+  const host = (u) => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch { return u; } };
+  const row = (name, url, edit, rm) => `<div class="link"><button type="button" class="open" ${edit} title="Edit this link"><span>${esc(name)}</span><span>${esc(url)}</span></button>${rm ? `<button type="button" class="ic" ${rm} title="Remove" aria-label="Remove ${esc(name)}">×</button>` : '<span></span>'}</div>`;
+  const rows = [];
+  if (!D.links.spotify) rows.push(row('Spotify', 'No direct link yet, so the site shows a search', 'data-edit="spotify"', ''));
+  for (const k of Object.keys(STORES).concat(Object.keys(D.links).filter((k) => !STORES[k]))) if (D.links[k]) rows.push(row(STORES[k] || k, host(D.links[k]), `data-edit="${esc(k)}"`, `data-rm="${esc(k)}"`));
+  D.custom.forEach((l, i) => rows.push(row(l.name, host(l.url), `data-editc="${i}"`, `data-rmc="${i}"`)));
+  return `<div class="links">${rows.join('')}</div><div class="row"><button type="button" class="lk add" data-add="1">+ Add link</button></div>`;
 }
 function popHtml() {
   const p = D.pop; if (!p) return '';
@@ -435,7 +476,7 @@ function drawEditor() {
       <div class="row"><button class="lk add" id="addtrack">+ Add track</button></div>
       ${D.src && (D.src.previews || []).length && t.length !== (D.src.tracks || []).length ? '<p class="note" style="margin-top:8px">Changing the number of tracks removes the 30-second previews for this release.</p>' : ''}
       <h3>Streaming links</h3>
-      <div class="row" style="margin-top:0">${linkChips()}</div>${popHtml()}
+      ${linkChips()}${popHtml()}
       <h3>Music videos</h3>
       ${D.videos.map((v, i) => `<div class="vrow"><input class="field" data-vt="${i}" placeholder="Title (optional)" value="${esc(v.title)}"><input class="field" data-vu="${i}" placeholder="YouTube link" value="${esc(v.url)}"><button class="ic" data-vdel="${i}" title="Remove">×</button></div>`).join('')}
       <div class="row"><button class="lk add" id="addvideo">+ Add music video</button></div>
@@ -492,7 +533,7 @@ function drawEditor() {
   if (prevFocus && $(prevFocus)) { const n = $(prevFocus); n.focus(); try { n.setSelectionRange(n.value.length, n.value.length); } catch {} }
 }
 async function commit(next, what) {
-  try { await persist(next, what); closeEditor(); render(); } catch (err) { toast(err.message, true); }
+  try { await persist(next, what); D = null; closeEditor(); render(); } catch (err) { toast(err.message, true); }
 }
 async function saveRelease() {
   if (!D.title.trim()) { toast('Give the release a title.', true); return; }
@@ -526,7 +567,8 @@ async function saveRelease() {
   await commit(next, 'Release saved');
 }
 
-let layout = 'grid', find = '';
+let layout = 'grid', find = '', only = 'all';
+const missing = (r) => [!r.cover && 'artwork', !r.links?.spotify && 'Spotify link', !r.tracks?.length && 'tracks'].filter(Boolean);
 const shortDate = (d) => (d ? new Date(d + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : 'No date');
 const daysTo = (d) => Math.round((new Date(d + 'T12:00:00') - new Date().setHours(12, 0, 0, 0)) / 864e5);
 const countdown = (d) => { if (!d) return 'No date'; const n = daysTo(d); return n > 1 ? `In ${n} days` : n === 1 ? 'Tomorrow' : n === 0 ? 'Today' : shortDate(d); };
@@ -534,10 +576,12 @@ const countdown = (d) => { if (!d) return 'No date'; const n = daysTo(d); return
 function viewReleases() {
   $('view').innerHTML = `<div class="pagehead"><h1>Releases</h1><span class="count" id="rcount"></span><span class="grow"></span>
     <input class="field" type="search" id="rfind" placeholder="Search title or artist" aria-label="Search releases" value="${esc(find)}">
+    <span class="seg" role="group" aria-label="Show"><button data-only="all" aria-pressed="${only === 'all'}">All</button><button data-only="fix" aria-pressed="${only === 'fix'}">Needs links</button></span>
     <span class="seg" role="group" aria-label="Layout"><button data-layout="grid" aria-pressed="${layout === 'grid'}">Covers</button><button data-layout="list" aria-pressed="${layout === 'list'}">List</button></span>
     <button class="btn primary" id="radd" type="button">+ Release</button></div><div id="rbody"></div>`;
   $('rfind').oninput = (e) => { find = e.target.value; drawReleases(); };
   $('radd').onclick = () => openEditor(null);
+  document.querySelectorAll('[data-only]').forEach((b) => (b.onclick = () => { only = b.dataset.only; viewReleases(); }));
   document.querySelectorAll('[data-layout]').forEach((b) => (b.onclick = () => { layout = b.dataset.layout; viewReleases(); }));
   drawReleases();
 }
@@ -549,13 +593,24 @@ function drawReleases() {
   const art = (r) => (r.cover ? `<img src="${esc(coverSrc(r.cover))}" alt="" loading="lazy">` : '');
   const attr = (r, upcoming) => (upcoming ? `data-up-i="${r.i}"` : `data-key="${esc(keyOf(r))}"`);
   const tile = (r, upcoming) => `<button type="button" class="rel ${r.hidden ? 'off' : ''}" ${attr(r, upcoming)} aria-pressed="false">
-    <span class="art">${r.cover ? art(r) : 'No artwork'}</span><b>${esc(r.title)}</b><span class="by">${esc(r.artist || 'No artist yet')}</span><span class="when ${upcoming ? 'soon' : ''}">${esc(upcoming ? countdown(r.date) : shortDate(r.date))}</span></button>`;
+    <span class="art">${r.cover ? art(r) : 'No artwork'}</span><b>${esc(r.title)}</b><span class="by">${esc(r.artist || 'No artist yet')}</span><span class="when ${upcoming ? 'soon' : ''}">${esc(upcoming ? countdown(r.date) : shortDate(r.date))}</span>${only === 'fix' && !upcoming ? `<span class="when flag">No ${esc(missing(r).join(', no '))}</span>` : ''}</button>`;
   const line = (r, upcoming) => `<button type="button" class="line release" ${attr(r, upcoming)} aria-pressed="false">${r.cover ? art(r) : '<span class="noart"></span>'}<span>${esc(r.title)}</span><span class="dim">${esc(r.artist)}</span><span class="dim">${esc(TYPES[(r.type || '').toLowerCase()] || nice(r.type))}</span><span class="${upcoming ? 'soon' : 'dim'}">${esc(upcoming ? countdown(r.date) : shortDate(r.date))}</span></button>`;
-  const block = (title, list, upcoming) => (list.length ? `<section class="section"><h2>${title} <span>${list.length}</span></h2><div class="${layout === 'grid' ? 'covers' : 'rows'}">${list.map((r) => (layout === 'grid' ? tile : line)(r, upcoming)).join('')}</div></section>` : '');
+  const wrap = (list, upcoming) => `<div class="${layout === 'grid' ? 'covers' : 'rows'}">${list.map((r) => (layout === 'grid' ? tile : line)(r, upcoming)).join('')}</div>`;
+  const block = (title, list, upcoming) => (list.length ? `<section class="section"><h2>${title} <span>${list.length}</span></h2>${wrap(list, upcoming)}</section>` : '');
+  const byYear = (list) => [...new Set(list.map((r) => (r.date || '').slice(0, 4)))].map((y) => `<h3 class="year">${y || 'No date'}</h3>${wrap(list.filter((r) => (r.date || '').slice(0, 4) === y))}`).join('');
+  const ordered = [...soon].sort((a, b) => (a.date || '9').localeCompare(b.date || '9'));
+  const next = !q && only === 'all' ? ordered[0] : null;
+  const nextUp = next ? `<button type="button" class="next" data-up-i="${next.i}" aria-pressed="false"><span class="art">${next.cover ? art(next) : 'No artwork'}</span>
+    <span><em>Next release</em><strong>${esc(next.title)}</strong><em>${esc(next.artist || 'No artist yet')}</em></span>
+    <span class="due"><strong>${esc(countdown(next.date))}</strong><em>${esc(shortDate(next.date))}</em></span></button>` : '';
+  const shown = only === 'fix' ? out.filter((r) => missing(r).length) : out;
   $('rcount').textContent = out.length + ' out';
-  $('rbody').innerHTML = (pass ? '' : '<p class="blank section">Upcoming releases are locked. Use Unlock in the sidebar to see them.</p>')
-    + block('Coming up', soon, true) + block('Out now', out, false) + block('Hidden from the site', hidden, false)
-    || `<p class="blank">No release matches “${esc(find)}”.</p>`;
+  const body = only === 'fix'
+    ? block('Missing something', shown, false)
+    : nextUp + block('Also coming', ordered.slice(next ? 1 : 0), true)
+      + (shown.length ? `<section class="section">${q || ov.order?.length ? wrap(shown) : byYear(shown)}</section>` : '') + block('Hidden from the site', hidden, false);
+  $('rbody').innerHTML = (pass ? '' : '<p class="note" style="margin-bottom:20px">Upcoming releases are locked. Use Unlock in the sidebar to see them.</p>')
+    + (body || `<p class="blank">${q ? `No release matches “${esc(find)}”.` : only === 'fix' ? 'Every release has artwork, tracks and a Spotify link.' : 'No releases yet. Add one with + Release.'}</p>`);
   const mark = (n) => { document.querySelectorAll('.rel, button.line').forEach((x) => x.setAttribute('aria-pressed', String(x === n))); };
   document.querySelectorAll('#rbody [data-key]').forEach((n) => (n.onclick = () => { openEditor(n.dataset.key); mark(n); }));
   document.querySelectorAll('#rbody [data-up-i]').forEach((n) => (n.onclick = () => { openUpcoming(+n.dataset.upI); mark(n); }));
@@ -585,7 +640,8 @@ function viewArtists() {
   (site.artists || []).forEach(add); allRaw().forEach((r) => (r.artists?.length ? r.artists : [r.artist]).forEach(add)); (ov.stopWatching || []).forEach(add);
   const handles = handlesNow(), stopped = stoppedSet(), watched = watchedSet();
   const releasesBy = (k) => allRaw().filter((r) => (r.artists?.length ? r.artists : [r.artist]).some((a) => String(a).toLowerCase() === k)).length;
-  const rows = [...names].sort((a, b) => a[1].localeCompare(b[1])).map(([k, name]) => `<div class="line artist-row"><span>${esc(name)}</span><span class="dim">${releasesBy(k)} release${releasesBy(k) === 1 ? '' : 's'}</span>
+  const latest = (k) => orderedReleases().find((r) => r.cover && (r.artists?.length ? r.artists : [r.artist]).some((a) => String(a).toLowerCase() === k))?.cover;
+  const rows = [...names].sort((a, b) => a[1].localeCompare(b[1])).map(([k, name]) => `<div class="line artist-row">${latest(k) ? `<img src="${esc(coverSrc(latest(k)))}" alt="" loading="lazy">` : '<span class="noart"></span>'}<span>${esc(name)}</span><span class="dim">${releasesBy(k)} release${releasesBy(k) === 1 ? '' : 's'}</span>
     <label class="at">@<input class="field" data-ig="${esc(k)}" placeholder="Instagram username" aria-label="${esc(name)} on Instagram" value="${esc(handles[k] || '')}" autocapitalize="off" spellcheck="false"></label>
     ${stopped.has(k) ? `<button class="btn small" data-watch="${esc(name)}">Watch again</button>` : watched.has(k) ? `<button class="btn small" data-unwatch="${esc(name)}">Stop watching</button>` : `<button class="btn small" data-watch="${esc(name)}">Watch</button>`}</div>`).join('');
   $('view').innerHTML = `<div class="pagehead"><h1>Artists</h1><span class="count">${names.size}</span><span class="grow"></span><button class="btn primary" id="saveartists" type="button">Save usernames</button></div>
@@ -628,6 +684,7 @@ function viewSettings() {
 
 /* ---------- shell ---------- */
 function drawer(html) {
+  if (dirty() && !confirm('Discard your changes to this release?')) return;
   const e = $('editor'); D = null; e.innerHTML = html;
   const h = e.querySelector('h3'), title = h ? h.textContent : '';
   if (h) h.remove();
@@ -635,10 +692,11 @@ function drawer(html) {
   $('xclose').onclick = closeEditor;
   e.hidden = false; pvDrawer(true);
 }
-function render() { ({ releases: viewReleases, instagram: panelInstagram, artists: viewArtists, settings: viewSettings })[page](); }
+function render() { $('nsoon').textContent = waiting().length || ''; ({ releases: viewReleases, instagram: panelInstagram, artists: viewArtists, settings: viewSettings })[page](); }
 let page = 'releases';
 function showPage(next) {
-  page = next; closeEditor();
+  if (!closeEditor()) return;
+  page = next;
   document.querySelectorAll('[data-page]').forEach((x) => x.dataset.page === page ? x.setAttribute('aria-current', 'page') : x.removeAttribute('aria-current'));
   window.scrollTo(0, 0); render();
 }
@@ -647,6 +705,15 @@ function wireBar() {
   document.querySelectorAll('[data-page]').forEach((b) => (b.onclick = () => showPage(b.dataset.page)));
 }
 wireBar();
+document.addEventListener('keydown', (e) => {
+  if ($('app').hidden) return;
+  if ((e.metaKey || e.ctrlKey) && e.key === 's') { const save = document.querySelector('#esave, #editor [data-ig-act="save"], #view .side:not([hidden]) [data-ig-act="save"]'); if (save) { e.preventDefault(); save.click(); } return; }
+  if (e.metaKey || e.ctrlKey || e.altKey || /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName)) return;
+  const to = { 1: 'releases', 2: 'instagram', 3: 'artists', 4: 'settings' }[e.key];
+  if (to) showPage(to);
+  else if (e.key === '/') { const box = $('rfind'); if (box) { e.preventDefault(); box.focus(); } }
+  else if (e.key === 'n') { e.preventDefault(); ($('radd') || $('ig-new'))?.click(); }
+});
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('editor').hidden) closeEditor(); });
 
 // on your own computer the page opens without a password; anything encrypted stays locked until you unlock it
