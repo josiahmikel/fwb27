@@ -108,6 +108,35 @@
     },
     "upc:57914671727": {
       "genre": "Hip-Hop/Rap"
+    },
+    "upc:57829806467": {
+      "genre": "Pop",
+      "links": {
+        "deezer": "https://www.deezer.com/album/836571872",
+        "apple": "https://geo.music.apple.com/us/album/hatchback-single/1845621984?app=music&ls=1",
+        "spotify": "https://open.spotify.com/album/4qmGseB6YfKEvbDiBJZwFD",
+        "amazon": "https://music.amazon.com/albums/B0H63VH5CW?ref=dm_ff_amazonmusic_3p",
+        "itunes": "https://geo.music.apple.com/us/album/hatchback-single/1845621984?app=itunes&ls=1",
+        "tidal": "http://www.tidal.com/album/466364318",
+        "youtubeMusic": "https://music.youtube.com/playlist?list=OLAK5uy_kQzJrbdgJJplAeDQp8y3qabTDAWlUpTc0",
+        "trebel": "https://trebel.io/collection?id=203081956&referrer=featurefm?upc=057829806467",
+        "kkbox": "https://www.kkbox.com/tw/tc/album/_abJD8v-DpNo51fTSE",
+        "audiomack": "https://audiomack.com/april-fridae/song/hatchback-1?utm_source=featurefm&utm_campaign=onelink&utm_medium=website"
+      },
+      "customLinks": [
+        {
+          "name": "Line",
+          "url": "https://music.line.me/launch?target=album&item=mb0000000004bc9d68&cc=JP&v=1"
+        },
+        {
+          "name": "Lissen",
+          "url": "https://app.lissen.com/explore/album/781912c1-b553-46ae-945d-530ceeb3b536"
+        },
+        {
+          "name": "Codamusic",
+          "url": "https://share.codamusic.app/aid/40678637"
+        }
+      ]
     }
   },
   "order": [],
