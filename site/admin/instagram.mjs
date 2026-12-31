@@ -150,9 +150,9 @@ const STYLE = `<style>
   .ig .who { display: flex; gap: 10px; align-items: center; padding: 9px 12px; font-size: 14px; }
   .ig .dot { width: 26px; height: 26px; border-radius: 50%; background: #3a3a3c; object-fit: cover; }
   .ig .shot img, .ig .shot video, .ig .shot .nopic { display: block; width: 100%; height: auto; border-radius: 0; }
-  .ig .shot video { max-height: 520px; background: #000; }
-  .ig .shot iframe { display: block; width: 100%; aspect-ratio: 9 / 16; max-height: 520px; border: 0; }
-  .ig .shot iframe.embed { aspect-ratio: auto; height: 560px; max-height: none; background: #fff; }
+  .ig .shot iframe { display: block; width: 100%; aspect-ratio: 9 / 16; border: 0; }
+  .ig .shot .clip { position: relative; overflow: hidden; aspect-ratio: 4 / 5; }
+  .ig .shot .clip iframe { position: absolute; left: 0; top: -54px; height: calc(100% + 480px); aspect-ratio: auto; }
   .ig .shot .nopic, .ig .shot img:not([src]) { aspect-ratio: 1; }
   .ig .f { display: grid; gap: 4px; font-size: 12px; color: var(--ink2); min-width: 0; }
   .ig .f .field { flex: none; width: 100%; }
@@ -182,8 +182,16 @@ let draft = { id: '', fields: {}, chosen: null };   // typed but not saved; surv
 const pictures = new Map();   // own pictures already unlocked, path -> object URL
 const WEEK = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const STATUS = { scheduled: 'Scheduled', posted: 'Posted', skipped: 'Skipped', attention: 'Needs attention', posting: 'Posting now…', off: 'Not queued' };
-const player = (id) => `<iframe src="${drivePlayer(id)}" title="Video preview" allow="autoplay; fullscreen"></iframe>`;
-const embed = (url) => `<iframe class="embed" src="${esc(instagramPlayer(url))}" title="Instagram post" allow="autoplay; fullscreen"></iframe>`;
+// players take the video's own shape, read from its still, so there are no bars around it
+const player = (id) => `<iframe data-fit="${driveStill(id)}" src="${drivePlayer(id)}" title="Video preview" allow="autoplay; fullscreen"></iframe>`;
+// only the video of Instagram's embed shows: its header and footer are clipped away
+const embed = (url, still) => `<div class="clip" data-fit="${esc(still)}"><iframe class="embed" src="${esc(instagramPlayer(url))}" title="Instagram post" allow="autoplay; fullscreen" scrolling="no"></iframe></div>`;
+const fit = (root) => root.querySelectorAll('[data-fit]').forEach((el) => {
+  const still = new Image();
+  still.referrerPolicy = 'no-referrer';
+  still.onload = () => { el.style.aspectRatio = `${still.naturalWidth} / ${still.naturalHeight}`; };
+  still.src = el.dataset.fit;
+});
 const KIND = { auto: 'Auto', yours: 'Yours', live: 'Posted' };
 const longDate = (d) => new Date(d + 'T12:00:00Z').toLocaleDateString('en-US', { timeZone: 'UTC', weekday: 'short', month: 'short', day: 'numeric' });
 const randomId = () => Array.from(crypto.getRandomValues(new Uint8Array(8)), (b) => b.toString(16).padStart(2, '0')).join('');
@@ -296,12 +304,13 @@ export async function panel(ctx) {
       side.hidden = false; document.body.classList.add('inspecting');
       side.innerHTML = `<div class="sh"><b>${esc(e.title)}</b><i class="mark live">Posted</i><span class="grow"></span><button class="x" type="button" data-ig-act="close" aria-label="Close">×</button></div>
         <p class="note">${esc(longDate(e.date))}, ${esc(e.time)}</p>
-        <div class="post"><div class="who"><img class="dot" src="ig-avatar.jpg" alt=""><b>${esc(ctx.account)}</b></div><div class="shot">${e.play ? `<video src="${esc(e.play)}" poster="${esc(source(e))}" controls playsinline preload="none"></video>` : e.reel && instagramPlayer(e.url) ? embed(e.url) : thumb(e)}</div></div>
+        <div class="post"><div class="who"><img class="dot" src="ig-avatar.jpg" alt=""><b>${esc(ctx.account)}</b></div><div class="shot">${e.play ? `<video src="${esc(e.play)}" poster="${esc(source(e))}" controls playsinline preload="none"></video>` : e.reel && instagramPlayer(e.url) ? embed(e.url, source(e)) : thumb(e)}</div></div>
         <p class="said">${esc(e.caption)}</p>
         <div class="acts"><a class="btn small" href="${esc(e.url)}" target="_blank" rel="noopener noreferrer">Open on Instagram</a></div>`;
       q('[data-ig-act="close"]', side).onclick = close;
       const video = q('.shot video', side);   // a link that has expired or will not play: use Instagram's player
-      if (video && instagramPlayer(e.url)) video.onerror = () => { video.parentElement.innerHTML = embed(e.url); };
+      if (video && instagramPlayer(e.url)) video.onerror = () => { video.parentElement.innerHTML = embed(e.url, source(e)); fit(side); };
+      fit(side);
       return;
     }
     const own = e.source === 'own';
@@ -331,6 +340,7 @@ export async function panel(ctx) {
         ${!own && e.kind === 'yours' && !done ? btn('original', 'Use release original', '', mineDis) : ''}
         ${isNew || e.status === 'posting' ? '' : btn('delete', 'Delete', 'danger', !canEdit || (own ? locked : !e.key) ? 'disabled' : '')}</div>`;
     fill();
+    fit(side);
     const file = q('#ig-file'), link = q('#ig-video');
     const prepare = async () => {
       try {
@@ -350,6 +360,7 @@ export async function panel(ctx) {
       if (!id) return;
       draft.chosen = null; draft.file = null; if (file) file.value = ''; q('#ig-crop-row').hidden = true;
       q('#ig-frame').innerHTML = player(id);
+      fit(side);
     };
     if (link) link.oninput = showVideo;
 
