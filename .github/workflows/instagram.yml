@@ -11,10 +11,11 @@ on:
         default: true
   push:
     branches: [main]
-    paths: ["data/overrides.json"]   # saving on the admin page (e.g. Post now)
+    paths: ["data/overrides.json", "data/planner.enc.json"]   # saving on the admin page (e.g. Post now)
 
 permissions:
   contents: write
+  actions: write            # to start a site deploy when your own picture has to go up
 
 concurrency:
   group: instagram          # never two posting runs at once
@@ -36,6 +37,8 @@ jobs:
       - name: Post what is due
         env:
           IG_TOKEN_KEY: ${{ secrets.IG_TOKEN_KEY }}
+          ADMIN_PASSWORD: ${{ secrets.ADMIN_PASSWORD }}
+          GH_TOKEN: ${{ github.token }}
           DRY_RUN: ${{ inputs.dry_run }}
         run: |
           git config user.name "release-bot"

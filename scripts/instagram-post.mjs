@@ -7,12 +7,29 @@ import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { loadOverrides, applyOverrides, applySite, releaseKey, bare } from './overrides.mjs';
 import { DEFAULT_INSTAGRAM } from './render.mjs';
-import { DEFAULTS, decide, seed, buildCaption, signature, hasTwin, framePath } from '../site/admin/ig-rules.mjs';
+import { DEFAULTS, decide, seed, buildCaption, signature, hasTwin, framePath, decideOwn } from '../site/admin/ig-rules.mjs';
+import { lock, unlock, unlockBytes } from '../site/admin/ig-crypto.mjs';
 import { makeApi } from './instagram/api.mjs';
 import { seal, open } from './instagram/token.mjs';
 
 const STATE = 'data/instagram-state.json';
 const TOKEN = 'data/instagram-token.enc.json';
+const PLANNER = 'data/planner.enc.json';
+const FEED = 'data/ig-feed.enc.json';
+const FEED_STALE = 12 * 36e5;   // Instagram's picture links stop working after a few days
+const EARLY = 30 * 60e3;   // an own picture goes up this long before its time, so the post is on time
+
+// the owner's posts and replacements; locked means they exist but cannot be read here
+async function loadPlanner(root, password) {
+  const file = await readJson(path.join(root, PLANNER), null);
+  const empty = { posts: {}, replaced: {}, replacedKeys: [], locked: false };
+  if (!file) return empty;
+  try {
+    const open = await unlock(file, password || '');
+    return { ...empty, ...open, replacedKeys: Object.keys(open.replaced || {}) };
+  } catch { return { ...empty, replacedKeys: file.replacedKeys || [], locked: true }; }
+}
+const ownFile = (image) => 'ig-own/' + path.basename(image, '.json') + '.jpg';
 const readJson = async (file, fallback) => {
   try { return JSON.parse(await fs.readFile(file, 'utf8')); }
   catch (e) { if (e.code === 'ENOENT' && fallback !== undefined) return fallback; throw e; }   // a damaged file stops the run: guessing could post twice
@@ -32,16 +49,19 @@ async function load(root) {
   return { siteUrl, releases, autopost, handles };
 }
 
-export async function runJob({ root, now = Date.now(), api, save, reachable, liveKeys, dryRun = false }) {
+export async function runJob({ root, now = Date.now(), api, save, reachable, liveKeys, password, deploy = async () => {}, publishFile = async () => {}, dryRun = false }) {
   const { siteUrl, releases, autopost, handles } = await load(root);
+  const planner = await loadPlanner(root, password);
 
   let state = { seededAt: null, posts: {}, ...(await readJson(path.join(root, STATE), {})) };
   const before = JSON.stringify(state);
   const stamp = () => new Date(now).toISOString();
+  if (planner.locked) state.locked = true; else delete state.locked;
   const pending = await fs.readFile(path.join(root, 'data/pending-upcs.txt'), 'utf8').catch(() => '');
   for (const [, upc] of pending.matchAll(/^(\d{12,14}|\d+)\s/gm)) state.posts['upc:' + bare(upc)] ||= { status: 'queued', at: stamp() };
   if (autopost.enabled) state = seed(releases, releases.map(releaseKey), state, now, autopost);
-  for (const [key, c] of Object.entries(autopost.releases)) {
+  const marks = [...Object.entries(autopost.releases), ...Object.entries(planner.posts)];
+  for (const [key, c] of marks) {
     const e = state.posts[key];
     if (!e || e.status === 'posted' || c.resolve?.action !== 'posted' || c.resolve.at === e.usedResolve) continue;
     const release = releases.find((r) => releaseKey(r) === key);
@@ -50,49 +70,56 @@ export async function runJob({ root, now = Date.now(), api, save, reachable, liv
   const result = { posted: [], held: [], failed: [] };
   if (!dryRun && JSON.stringify(state) !== before) await save(state, 'Instagram: update queue');
 
-  let live;
-  for (const release of releases) {
-    const key = releaseKey(release), entry = state.posts[key];
-    const d = decide({ release, key, autopost, entry, now, handles, twin: hasTwin(state.posts, key, release) });
-    if (d.action === 'hold') result.held.push(key);
-    if (d.action !== 'post' || !release.cover) continue;
-    live ||= await liveKeys(siteUrl);
-    if (!live.has(key)) continue;   // not deployed to the public site yet
-    const image = new URL(framePath(release.cover), siteUrl).href;
-    if (!(await reachable(image))) {   // e.g. a cover uploaded moments ago: try again next run, and say so
-      const error = 'The cover cannot be downloaded.';
-      if (!dryRun && entry?.error !== error) {
-        state.posts[key] = { ...(entry || { status: 'queued', at: stamp() }), error };
-        await save(state, 'Instagram: a cover is unavailable');
+  // the owner's picture is put on the site shortly before it is needed, never sooner
+  const needed = new Set();
+  let asked = false;
+  const askDeploy = async () => {
+    if (asked) return;
+    asked = true;
+    try { await deploy(); } catch (e) { console.log('Could not start a site deploy; trying again next run: ' + e.message); }
+  };
+  // returns the public address once it can be downloaded, otherwise ''
+  const putUp = async (image) => {
+    const file = 'site/' + ownFile(image), full = path.join(root, file), url = new URL(ownFile(image), siteUrl).href;
+    needed.add(path.basename(file));
+    try {
+      let there = true;
+      try { await fs.access(full); } catch { there = false; }
+      if (!there) {
+        const bytes = await unlockBytes(await readJson(path.join(root, image)), password);
+        if (dryRun) return '';
+        await fs.mkdir(path.dirname(full), { recursive: true });
+        await fs.writeFile(full, bytes);
+        await publishFile(file);
       }
-      continue;
-    }
-    if (dryRun) { result.posted.push(key); continue; }
+      if (await reachable(url)) return url;
+      if (!dryRun) await askDeploy();
+    } catch (e) { console.log('Could not prepare a picture: ' + e.message); }
+    return '';
+  };
 
-    const request = autopost.releases[key] || {};
+  // one post: container, marker saved, a last look at what the owner wants now, publish
+  const publishOne = async ({ key, image, caption, request, entry, sig, secrets, stillWanted }) => {
     const record = (fields) => ({ ...fields, at: stamp(), used: request.now, usedResolve: request.resolve?.at });
-    // error text is saved in a public repository: no titles or artists
-    const clean = (m) => [release.title, release.artist].filter(Boolean).reduce((s, w) => s.replaceAll(w, '…'), String(m)).slice(0, 200);
+    // error text is saved in a public repository: no titles, artists or captions
+    const clean = (m) => secrets.filter(Boolean).reduce((s, w) => s.replaceAll(w, '…'), String(m)).slice(0, 200);
     let container;
     try {
-      container = await api.createContainer(image, buildCaption(autopost.caption, release, handles));
+      container = await api.createContainer(image, caption);
       await api.waitReady(container);
     } catch (e) {
       state.posts[key] = record({ status: 'failed', attempts: (entry?.attempts || 0) + 1, error: clean(e.message) });
       result.failed.push(key);
       await save(state, 'Instagram: a post failed');
-      continue;
+      return;
     }
-    const marker = record({ status: 'posting', attempts: entry?.attempts || 0, sig: signature(release) });
+    const marker = record({ status: 'posting', attempts: entry?.attempts || 0, ...(sig ? { sig } : {}) });
     state.posts[key] = marker;
     await save(state, 'Instagram: posting');   // if this cannot be saved, nothing is published
-    // saving also fetched the newest admin changes: Skip, a new time or Hide pressed meanwhile still counts
-    const fresh = await load(root);
-    const same = fresh.releases.find((r) => releaseKey(r) === key);
-    if (!same || decide({ release: same, key, autopost: fresh.autopost, entry, now, handles, twin: hasTwin(state.posts, key, same) }).action !== 'post') {
+    if (!(await stillWanted())) {   // saving also fetched the newest admin changes
       if (entry) state.posts[key] = entry; else delete state.posts[key];
       await save(state, 'Instagram: post cancelled');
-      continue;
+      return;
     }
     try {
       const mediaId = await api.publish(container);
@@ -103,8 +130,87 @@ export async function runJob({ root, now = Date.now(), api, save, reachable, liv
       result.failed.push(key);
     }
     await save(state, 'Instagram: post result');
+  };
+  const unavailable = async (key, entry) => {
+    const error = 'The cover or picture cannot be downloaded yet.';
+    if (dryRun || entry?.error === error) return;
+    state.posts[key] = { ...(entry || { status: 'queued', at: stamp() }), error };
+    await save(state, 'Instagram: a picture is not ready');
+  };
+
+  let live;
+  for (const release of releases) {
+    const key = releaseKey(release), entry = state.posts[key];
+    const d = decide({ release, key, autopost, entry, now, handles, twin: hasTwin(state.posts, key, release) });
+    if (d.action === 'hold') result.held.push(key);
+    if (d.action !== 'post') continue;
+    if (planner.locked && planner.replacedKeys.includes(key)) { result.held.push(key); continue; }   // never the original in its place
+    const mine = planner.replaced[key] || {};
+    if (!release.cover && !mine.image) continue;
+    live ||= await liveKeys(siteUrl);
+    if (!live.has(key)) continue;   // not deployed to the public site yet
+    let image = mine.image ? await putUp(mine.image) : new URL(framePath(release.cover), siteUrl).href;
+    if (!mine.image && !(await reachable(image))) image = '';
+    if (!image) { await unavailable(key, entry); continue; }
+    if (dryRun) { result.posted.push(key); continue; }
+    await publishOne({
+      key, image, entry, request: autopost.releases[key] || {}, sig: signature(release),
+      caption: mine.caption || buildCaption(autopost.caption, release, handles),
+      secrets: [release.title, release.artist, mine.caption],
+      stillWanted: async () => {
+        const fresh = await load(root), plan = await loadPlanner(root, password);
+        const same = fresh.releases.find((r) => releaseKey(r) === key);
+        return Boolean(same) && JSON.stringify(plan.replaced[key] || {}) === JSON.stringify(mine)
+          && decide({ release: same, key, autopost: fresh.autopost, entry, now, handles, twin: hasTwin(state.posts, key, same) }).action === 'post';
+      },
+    });
+  }
+
+  for (const [key, post] of Object.entries(planner.posts)) {
+    const entry = state.posts[key];
+    const d = decideOwn({ post, entry, now });
+    if (d.action === 'hold') result.held.push(key);
+    const soon = d.action === 'wait' && d.due - now <= EARLY;
+    if (d.action !== 'post' && !soon) continue;
+    const image = await putUp(post.image);
+    if (soon) continue;
+    if (!image) { await unavailable(key, entry); continue; }
+    if (dryRun) { result.posted.push(key); continue; }
+    await publishOne({
+      key, image, entry, request: post, caption: post.caption || '', secrets: [post.caption],
+      stillWanted: async () => {
+        const again = (await loadPlanner(root, password)).posts[key];
+        return Boolean(again) && again.caption === post.caption && again.image === post.image && decideOwn({ post: again, entry, now }).action === 'post';
+      },
+    });
+  }
+
+  // take down own pictures that have gone out, or are no longer about to
+  if (!dryRun && !planner.locked) {
+    for (const [key, item] of [...Object.entries(planner.posts), ...Object.entries(planner.replaced)]) {
+      if (item.image && state.posts[key]?.status === 'posted') needed.delete(path.basename(ownFile(item.image)));
+    }
+    let removed = false;
+    for (const name of await fs.readdir(path.join(root, 'site/ig-own')).catch(() => [])) {
+      if (needed.has(name)) continue;
+      await fs.rm(path.join(root, 'site/ig-own', name));
+      await publishFile('site/ig-own/' + name);
+      removed = true;
+    }
+    if (removed) await askDeploy();
   }
   return result;
+}
+
+// what is on the profile, saved for the admin calendar. Locked: a post deleted on Instagram must not stay readable in the history.
+export async function syncFeed({ root, now = Date.now(), api, password, publishFile }) {
+  if (!password) return;
+  const posts = await api.recent();
+  const old = await readJson(path.join(root, FEED), null).then((f) => f && unlock(f, password)).catch(() => null);
+  const key = (list) => JSON.stringify(list.map((p) => [p.id, p.caption]));
+  if (old && key(old.posts) === key(posts) && now - Date.parse(old.fetchedAt) < FEED_STALE) return;
+  await fs.writeFile(path.join(root, FEED), JSON.stringify(await lock({ fetchedAt: new Date(now).toISOString(), posts }, password)) + '\n');
+  await publishFile(FEED);
 }
 
 async function main() {
@@ -118,7 +224,7 @@ async function main() {
 
   const git = (...args) => execFileSync('git', args, { cwd: root, stdio: ['ignore', 'pipe', 'inherit'] }).toString();
   const push = (file, message) => {
-    git('add', file);
+    git('add', '-A', '--', file);
     if (!git('status', '--porcelain', file).trim()) return;
     git('commit', '-m', message);
     for (let attempt = 1; ; attempt++) {
@@ -149,10 +255,16 @@ async function main() {
     } catch (e) { console.log('Could not read the public site, so nothing posts this run: ' + e.message); return new Set(); }
   };
 
-  const result = await runJob({ root, api, save, reachable, liveKeys, dryRun });
+  const publishFile = async (file) => push(file, 'Instagram: picture');
+  const deploy = async () => { execFileSync('gh', ['workflow', 'run', 'update.yml', '--ref', 'main'], { cwd: root, stdio: 'inherit' }); };
+  const result = await runJob({ root, api, save, reachable, liveKeys, publishFile, deploy, password: process.env.ADMIN_PASSWORD, dryRun });
   console.log(`${dryRun ? 'Would post' : 'Posted'}: ${result.posted.join(', ') || 'nothing'}`);
   if (result.held.length) console.log(`Waiting for you on the admin page: ${result.held.join(', ')}`);
   if (result.failed.length) { console.log(`Failed: ${result.failed.join(', ')}`); process.exitCode = 1; }
+  if (!dryRun) {
+    try { await syncFeed({ root, api, password: process.env.ADMIN_PASSWORD, publishFile: (file) => push(file, 'Instagram: feed') }); }
+    catch (e) { console.log('Could not read the Instagram feed: ' + e.message); }
+  }
 
 }
 

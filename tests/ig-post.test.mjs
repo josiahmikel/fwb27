@@ -5,6 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { runJob } from '../scripts/instagram-post.mjs';
 import { laToUtc, framePath } from '../site/admin/ig-rules.mjs';
+import { lock, lockBytes } from '../site/admin/ig-crypto.mjs';
 
 const NOW = laToUtc('2027-01-08', '10:00');
 const REL = { id: 'a1', title: 'Secret Song', artist: 'Hidden Artist', date: '2027-01-08', upc: '0123', cover: 'https://img.example/a.jpg' };
@@ -137,4 +138,94 @@ test('Skip pressed while the image is processing stops the post', async () => {
   await t.go();
   assert.equal(t.count('publish'), 0);
   assert.equal(t.state().posts['upc:123'], undefined);
+});
+
+/* ---------- the owner's own posts ---------- */
+const PW = 'a long test password';
+const OWN = { date: '2027-01-08', time: '10:00', caption: 'Show on Friday', image: 'data/planner/abc.json' };
+async function plan(t, { posts = { 'own:1': OWN }, replaced = {} } = {}) {
+  const put = async (p, v) => { await fs.mkdir(path.dirname(path.join(t.root, p)), { recursive: true }); await fs.writeFile(path.join(t.root, p), JSON.stringify(v)); };
+  await put('data/planner.enc.json', { ...(await lock({ posts, replaced }, PW, 1000)), replacedKeys: Object.keys(replaced) });
+  await put('data/planner/abc.json', await lockBytes(new Uint8Array([1, 2, 3]), PW, 1000));
+  return put;
+}
+const ownRun = (t, o = {}) => t.go({ password: PW, deploy: async () => { t.calls.push(['deploy']); }, publishFile: async () => {}, ...o });
+const PUBLIC = 'https://friendswithbears.com/ig-own/abc.jpg';
+
+test('an own post goes out with auto-post off, once, and its public picture is removed', async () => {
+  const t = await setup({ releases: [], autopost: { enabled: false } });
+  await plan(t);
+  await ownRun(t); await ownRun(t);
+  assert.equal(t.count('publish'), 1);
+  assert.deepEqual(t.calls.find((c) => c[0] === 'container').slice(1), [PUBLIC, 'Show on Friday']);
+  assert.equal(t.state().posts['own:1'].status, 'posted');
+  assert.ok(!JSON.stringify(t.saved).includes('Show on Friday'));
+  await assert.rejects(fs.access(path.join(t.root, 'site/ig-own/abc.jpg')));
+});
+test('a picture that is not public yet is put up and the site deployed, then posted later', async () => {
+  const t = await setup({ releases: [] });
+  await plan(t);
+  await ownRun(t, { reachable: async () => false });
+  assert.equal(t.count('publish'), 0);
+  assert.equal(t.count('deploy'), 1);
+  assert.deepEqual([...await fs.readFile(path.join(t.root, 'site/ig-own/abc.jpg'))], [1, 2, 3]);
+  await ownRun(t, { reachable: async () => false });
+  assert.equal(t.count('deploy'), 2);   // still not public, so the deploy is tried again
+  await ownRun(t);
+  assert.equal(t.count('publish'), 1);
+});
+test('future, skipped and long overdue own posts do not go out', async () => {
+  const t = await setup({ releases: [] });
+  await plan(t, { posts: { 'own:1': { ...OWN, date: '2027-02-01' }, 'own:2': { ...OWN, skip: true }, 'own:3': { ...OWN, date: '2026-12-01' } } });
+  const r = await ownRun(t);
+  assert.equal(t.count('publish'), 0);
+  assert.deepEqual(r.held, ['own:3']);
+});
+test('a post deleted while the picture is processing does not publish', async () => {
+  const t = await setup({ releases: [] });
+  await plan(t);
+  t.api.waitReady = async () => { await plan(t, { posts: {} }); };
+  await ownRun(t);
+  assert.equal(t.count('publish'), 0);
+  assert.equal(t.state().posts['own:1'], undefined);
+});
+test('without the password own posts wait, and a replaced release is held rather than posted with the original', async () => {
+  const t = await setup();
+  await plan(t, { replaced: { 'upc:123': { caption: 'Mine' } } });
+  const r = await ownRun(t, { password: undefined });
+  assert.equal(t.count('publish'), 0);
+  assert.ok(r.held.includes('upc:123'));
+  assert.equal(t.state().locked, true);
+});
+test('a replaced release posts your picture and caption', async () => {
+  const t = await setup();
+  await plan(t, { posts: {}, replaced: { 'upc:123': { caption: 'Mine', image: 'data/planner/abc.json' } } });
+  await ownRun(t);
+  assert.deepEqual(t.calls.find((c) => c[0] === 'container').slice(1), [PUBLIC, 'Mine']);
+});
+
+test('a skip pressed after "Post again" wins', async () => {
+  const t = await setup({ releases: [], state: { seededAt: 'x', posts: { 'own:1': { status: 'check', at: '2027-01-08T00:00:00Z' } } } });
+  await plan(t, { posts: { 'own:1': { ...OWN, skip: true, resolve: { action: 'retry', at: 'r1' } } } });
+  await ownRun(t);
+  assert.equal(t.count('publish'), 0);
+});
+test('a skip pressed after "Post again" wins for a release too', async () => {
+  const t = await setup({ autopost: { enabled: true, releases: { 'upc:123': { skip: true, resolve: { action: 'retry', at: 'r1' } } } }, state: { seededAt: '2027-01-01T00:00:00Z', posts: { 'upc:123': { status: 'check', at: '2027-01-08T00:00:00Z' } } } });
+  await t.go();
+  assert.equal(t.count('publish'), 0);
+});
+test('a picture put up early is taken down when the plan changes', async () => {
+  const t = await setup({ releases: [] });
+  await plan(t);
+  await ownRun(t, { reachable: async () => false });
+  await plan(t, { posts: {} });
+  await ownRun(t);
+  await assert.rejects(fs.access(path.join(t.root, 'site/ig-own/abc.jpg')));
+});
+test('a failed deploy does not stop the other posts', async () => {
+  const t = await setup();
+  await plan(t);
+  await ownRun(t, { deploy: async () => { throw new Error('502'); }, reachable: async (u) => !u.includes('ig-own') });
+  assert.equal(t.count('publish'), 1);
 });
