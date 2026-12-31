@@ -575,7 +575,7 @@ const daysTo = (d) => Math.round((new Date(d + 'T12:00:00') - new Date().setHour
 const countdown = (d) => { if (!d) return 'No date'; const n = daysTo(d); return n > 1 ? `In ${n} days` : n === 1 ? 'Tomorrow' : n === 0 ? 'Today' : shortDate(d); };
 
 function viewReleases() {
-  $('view').innerHTML = `<div class="pagehead"><h1>Releases</h1><span class="count" id="rcount"></span><span class="grow"></span>
+  $('view').innerHTML = `<div class="pagehead"><h1>Releases</h1><span class="grow"></span>
     <input class="field" type="search" id="rfind" placeholder="Search" aria-label="Search releases" value="${esc(find)}">
     <span class="seg" role="group" aria-label="Show"><button data-only="all" aria-pressed="${only === 'all'}">All</button><button data-only="fix" aria-pressed="${only === 'fix'}">Needs links</button></span>
     <span class="seg" role="group" aria-label="Layout"><button data-layout="grid" aria-pressed="${layout === 'grid'}">Covers</button><button data-layout="list" aria-pressed="${layout === 'list'}">List</button></span>
@@ -605,7 +605,6 @@ function drawReleases() {
     <span><strong>${esc(next.title)}</strong><em>${esc(next.artist || 'No artist yet')}</em></span>
     <span class="due"><strong>${esc(countdown(next.date))}</strong><em>${esc(shortDate(next.date))}</em></span></button>` : '';
   const shown = only === 'fix' ? out.filter((r) => missing(r).length) : out;
-  $('rcount').textContent = out.length + ' out';
   const body = only === 'fix'
     ? block('Missing something', shown, false)
     : nextUp + block('Also coming', ordered.slice(next ? 1 : 0), true)
