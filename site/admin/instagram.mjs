@@ -211,7 +211,7 @@ export async function panel(ctx) {
   month ||= laDate(now).slice(0, 7);
   const settings = { ...DEFAULTS, ...autopost, releases: autopost.releases || {} };
   const releaseRows = allPosts(queueRows({ live: ctx.releases, upcoming: ctx.upcoming, autopost: settings, state, now, handles: ctx.handles }));
-  const list = entries({ releaseRows, planner, state, now, removed: settings.releases, feed });
+  const list = entries({ releaseRows, planner, state, now, removed: settings.releases, feed, enabled: settings.enabled });
   const deleted = releaseRows.filter((r) => settings.releases[r.key]?.removed);
   const off = canEdit ? '' : 'disabled';
   const ownOff = canEdit && !locked ? '' : 'disabled';

@@ -54,3 +54,16 @@ test('a deleted release post leaves the calendar, posted or not', () => {
   });
   assert.deepEqual(list.map((e) => e.id), ['upc:3']);
 });
+test('past auto posts that never went out are left off the calendar', () => {
+  const old = (n, more) => row({ id: 'upc:' + n, key: 'upc:' + n, at: laToUtc('2026-12-01', '10:00'), ...more });
+  const rows = [
+    old(1, { group: 'others' }), old(2, { status: 'skip' }), old(3, {}), old(4, { group: 'attention', reason: 'More than 7 days past its time.' }),
+    old(5, { group: 'attention', reason: 'Check Instagram: it may already have posted.' }), old(6, { group: 'posted', status: 'posted' }),
+    old(7, { group: 'others' }), row({ id: 'upc:8', key: 'upc:8', group: 'others' }),
+  ];
+  const planner = { posts: { 'own:a': { date: '2026-12-01', time: '10:00', caption: 'Mine', image: 'i' } }, replaced: { 'upc:7': { caption: 'Mine' } } };
+  const ids = (o) => make({ releaseRows: rows, planner, ...o }).map((e) => e.id).sort();
+  assert.deepEqual(ids(), ['own:a', 'upc:5', 'upc:6', 'upc:7', 'upc:8']);
+  // with auto-post on, anything still waiting or in trouble stays in sight
+  assert.deepEqual(ids({ enabled: true }), ['own:a', 'upc:3', 'upc:4', 'upc:5', 'upc:6', 'upc:7', 'upc:8']);
+});
