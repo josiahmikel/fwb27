@@ -20,14 +20,14 @@ async function setup(releases, releaseEdits = {}) {
 const rel = (upc, cover) => ({ id: upc, upc, title: 'Secret Song', artist: 'Hidden Artist', date: '2027-01-08', cover });
 
 test('the frame name says nothing about the release, and changes with the cover', () => {
-  assert.match(framePath('https://x/secret-song.jpg'), /^ig\/[0-9a-f]+\.jpg$/);
+  assert.match(framePath('https://x/secret-song.jpg'), /^ig-square\/[0-9a-f]+\.jpg$/);
   assert.notEqual(framePath('a.jpg'), framePath('b.jpg'));
   assert.equal(framePath('/covers/x.jpg'), framePath('covers/x.jpg'));
 });
-test('the whole cover fits inside the 3:4 profile crop of a 4:5 post', () => {
+test('the picture is always a full-bleed square: no border, odd shapes are centre-cropped', () => {
   const a = frameArgs('in', 'out');
-  assert.equal(a[a.indexOf('-extent') + 1], '1080x1350');
-  assert.equal(a[a.indexOf('-resize') + 1], '1000x1000');   // 1350 * 3/4 = 1012 wide is what the profile shows
+  assert.equal(a[a.indexOf('-resize') + 1], '1080x1080^');
+  assert.equal(a[a.indexOf('-extent') + 1], '1080x1080');
 });
 test('makes each missing frame once, from a web or uploaded cover', async () => {
   const t = await setup([rel('111', 'https://img/a.jpg'), rel('222', 'x'), rel('333', '')], { 'upc:222': { cover: 'covers/u.jpg' } });

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-// Makes the picture Instagram gets for each release: the whole cover on a white 4:5 canvas, so the
-// profile grid (which shows tall thumbnails) does not cut the sides off. Run by .github/workflows/update.yml.
+// Makes the picture Instagram gets for each release: always a square with no border. A cover that
+// is not square is cropped from the centre. Run by .github/workflows/update.yml.
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
@@ -9,8 +9,8 @@ import { fileURLToPath } from 'node:url';
 import { loadOverrides, applyOverrides } from './overrides.mjs';
 import { framePath } from '../site/admin/ig-rules.mjs';
 
-export const frameArgs = (input, output) => [input, '-auto-orient', '-resize', '1000x1000', '-background', 'white', '-alpha', 'remove',
-  '-gravity', 'center', '-extent', '1080x1350', '-strip', '-quality', '92', output];
+export const frameArgs = (input, output) => [input, '-auto-orient', '-resize', '1080x1080^', '-background', 'white', '-alpha', 'remove',
+  '-gravity', 'center', '-extent', '1080x1080', '-strip', '-quality', '92', output];
 
 const fromWeb = async (url) => {
   const r = await fetch(url, { signal: AbortSignal.timeout(30000) });
