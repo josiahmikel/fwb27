@@ -150,7 +150,9 @@ const STYLE = `<style>
   .ig .who { display: flex; gap: 10px; align-items: center; padding: 9px 12px; font-size: 14px; }
   .ig .dot { width: 26px; height: 26px; border-radius: 50%; background: #3a3a3c; object-fit: cover; }
   .ig .shot img, .ig .shot video, .ig .shot .nopic { display: block; width: 100%; height: auto; border-radius: 0; }
-  .ig .shot iframe { display: block; width: 100%; aspect-ratio: 9 / 16; border: 0; }
+  .ig .shot iframe { display: block; width: 100%; border: 0; }
+  .ig .shot .drive { position: relative; overflow: hidden; aspect-ratio: 4 / 5; }
+  .ig .shot .drive iframe { position: absolute; left: 0; top: 0; width: 200%; height: 200%; transform: scale(.5); transform-origin: 0 0; }
   .ig .shot { overflow: hidden; }
   /* every edge is trimmed so nothing of Instagram's page peeks in; the block covers the pop-up link under the video */
   .ig .shot .clip { position: relative; overflow: hidden; aspect-ratio: 4 / 5; margin: -6px; }
@@ -186,7 +188,8 @@ const pictures = new Map();   // own pictures already unlocked, path -> object U
 const WEEK = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const STATUS = { scheduled: 'Scheduled', posted: 'Posted', skipped: 'Skipped', attention: 'Needs attention', posting: 'Posting now…', off: 'Not queued' };
 // players take the video's own shape, read from its still, so there are no bars around it
-const player = (id) => `<iframe data-fit="${driveStill(id)}" src="${drivePlayer(id)}" title="Video preview" allow="autoplay; fullscreen"></iframe>`;
+// Drive's controls do not fit a small box, so its player is drawn at twice the size and scaled down
+const player = (id) => `<div class="drive" data-fit="${driveStill(id)}"><iframe src="${drivePlayer(id)}" title="Video preview" allow="autoplay; fullscreen"></iframe></div>`;
 // only the video of Instagram's embed shows: its header and footer are clipped away
 const embed = (url, still) => `<div class="clip" data-fit="${esc(still)}"><iframe class="embed" src="${esc(instagramPlayer(url))}" title="Instagram post" allow="autoplay; fullscreen" scrolling="no"></iframe></div>`;
 const fit = (root) => root.querySelectorAll('[data-fit]').forEach((el) => {
