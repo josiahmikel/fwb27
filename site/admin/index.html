@@ -182,6 +182,9 @@ dt { color: var(--ink2); } dd { overflow-wrap: anywhere; }
 .year:first-of-type { margin-top: 0; }
 .flag { color: var(--warn); }
 #editor:not([hidden]) { animation: slide .18s ease-out; }
+.loading { min-height: 100vh; margin-bottom: -72px; display: grid; place-items: center; }
+.loading::before { content: ''; width: 32px; height: 32px; border: 3px solid var(--ink2); border-right-color: transparent; border-radius: 50%; animation: spin .7s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
 @keyframes slide { from { transform: translateX(24px); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { #editor:not([hidden]) { animation: none; } }
 .ebody h3 { margin: 22px -20px 10px; padding: 18px 20px 0; border-top: 1px solid var(--line); }
@@ -398,6 +401,7 @@ const IG_FILES = ['instagram.mjs', 'ig-rows.mjs', 'ig-calendar.mjs', 'ig-rules.m
 let igFresh;
 const igModule = () => (igFresh ||= Promise.all(IG_FILES.map((f) => fetch(f, { cache: 'no-cache' }).catch(() => {})))).then(() => import('./instagram.mjs'));
 async function panelInstagram() {
+  if (!$('view').querySelector('.ig')) $('view').innerHTML = '<div class="ig"><div class="loading" role="status" aria-label="Loading"></div></div>';
   try {
     await (await igModule()).panel({
       conn: gh(), password: pass, coverSrc, esc, toast, autopost: ov.autopost || {}, handles: handlesNow(),

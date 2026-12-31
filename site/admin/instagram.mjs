@@ -232,7 +232,7 @@ export async function panel(ctx) {
   const { conn, password, show, coverSrc, esc, toast } = ctx;
   let autopost = ctx.autopost, state = { seededAt: null, posts: {} }, connected = false, planner = { posts: {}, replaced: {} }, locked = '', feed = [];
   const canEdit = Boolean(conn?.token && conn?.repo);
-  if (!document.querySelector('#view .ig') && !show('<div class="ig"><p class="note">Loading…</p></div>')) return;
+  if (!document.querySelector('#view .ig') && !show('<div class="ig"><div class="loading" role="status" aria-label="Loading"></div></div>')) return;
   if (canEdit) {
     try {
       const [ov, st, token] = await Promise.all([
