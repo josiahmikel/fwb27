@@ -173,16 +173,22 @@ export async function runJob({ root, now = Date.now(), api, save, reachable, liv
     if (d.action === 'hold') result.held.push(key);
     const soon = !post.video && d.action === 'wait' && d.due - now <= EARLY;
     if (d.action !== 'post' && !soon) continue;
-    const image = post.video ? '' : await putUp(post.image);
+    const pictures = post.video ? [] : post.images || [post.image], urls = [];
+    for (const picture of pictures) urls.push(await putUp(picture));
     if (soon) continue;
-    if (!post.video && !image) { await unavailable(key, entry); continue; }
+    const image = urls[0] || '', tagsOf = (i) => post.tags?.[pictures[i]];
+    if (urls.some((u) => !u)) { await unavailable(key, entry); continue; }
     if (dryRun) { result.posted.push(key); continue; }
     await publishOne({
-      key, image, entry, request: post, caption: post.caption || '', secrets: [post.caption, post.video, ...(post.collaborators || [])],
-      make: async () => (post.video ? api.createVideo(await video(post.video), post.caption || '', post.collaborators) : api.createContainer(image, post.caption || '', post.collaborators)),
+      key, image, entry, request: post, caption: post.caption || '', secrets: [post.caption, post.video, ...(post.collaborators || []), ...Object.values(post.tags || {}).flat().map((t) => t.username)],
+      make: async () => {
+        if (post.video) return api.createVideo(await video(post.video), post.caption || '', post.collaborators);
+        if (urls.length > 1) return api.createCarousel(urls.map((url, i) => ({ url, tags: tagsOf(i) })), post.caption || '', post.collaborators);
+        return api.createContainer(image, post.caption || '', post.collaborators, tagsOf(0));
+      },
       stillWanted: async () => {
         const again = (await loadPlanner(root, password)).posts[key];
-        return Boolean(again) && again.caption === post.caption && again.image === post.image && again.video === post.video && String(again.collaborators) === String(post.collaborators) && decideOwn({ post: again, entry, now }).action === 'post';
+        return Boolean(again) && again.caption === post.caption && again.image === post.image && again.video === post.video && String(again.collaborators) === String(post.collaborators) && JSON.stringify([again.images, again.tags]) === JSON.stringify([post.images, post.tags]) && decideOwn({ post: again, entry, now }).action === 'post';
       },
     });
   }
@@ -190,7 +196,7 @@ export async function runJob({ root, now = Date.now(), api, save, reachable, liv
   // take down own pictures that have gone out, or are no longer about to
   if (!dryRun && !planner.locked) {
     for (const [key, item] of [...Object.entries(planner.posts), ...Object.entries(planner.replaced)]) {
-      if (item.image && state.posts[key]?.status === 'posted') needed.delete(path.basename(ownFile(item.image)));
+      if (state.posts[key]?.status === 'posted') for (const picture of item.images || (item.image ? [item.image] : [])) needed.delete(path.basename(ownFile(picture)));
     }
     let removed = false;
     for (const name of await fs.readdir(path.join(root, 'site/ig-own')).catch(() => [])) {

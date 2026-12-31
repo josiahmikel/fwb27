@@ -2,6 +2,7 @@
 import { queueRows, allPosts } from './ig-rows.mjs';
 import { cropPlan, SHAPES } from './ig-crop.mjs';
 import { driveId, driveLink, drivePlayer, driveStill, instagramPlayer, mentions, collaborators } from './ig-video.mjs';
+import { drawAlbum, ALBUM_STYLE } from './ig-album.mjs';
 import { monthGrid, shiftMonth, entries, moveEntry } from './ig-calendar.mjs';
 import { DEFAULTS, laDate, isPast, buildCaption, artistNames } from './ig-rules.mjs';
 
@@ -151,6 +152,7 @@ const STYLE = `<style>
   @keyframes ig-spin { to { transform: rotate(360deg); } }
   .ig .mark:not(.auto) { display: none; }   /* only automatic posts carry a marker */
   .ig .shot img:not([src]) { visibility: hidden; }   /* an empty picture would draw its own outline */
+  ${ALBUM_STYLE}
   .ig .who { display: flex; gap: 10px; align-items: center; padding: 9px 12px; font-size: 14px; }
   .ig .dot { width: 26px; height: 26px; border-radius: 50%; background: #3a3a3c; object-fit: cover; }
   .ig .shot img, .ig .shot video, .ig .shot .nopic { display: block; width: 100%; height: auto; border-radius: 0; }
@@ -349,8 +351,9 @@ export async function panel(ctx) {
       <p class="note">${STATUS[e.status]}${e.reason ? ' · ' + esc(e.reason) : ''}${!own && !e.live ? ' · Not out yet' : ''}</p>
       <div class="post"><div class="who"><img class="dot" src="ig-avatar.jpg" alt=""><b id="ig-who">${esc([ctx.account, ...(e.invite || [])].join(' & '))}</b></div>
         <div class="shot" id="ig-frame">${isNew ? '<img id="ig-shot" alt="">' : e.video ? player(e.video) : thumb(e).replace('<img ', '<img id="ig-shot" ')}</div></div>
-      ${lockedEdit ? '' : `<label class="f">Picture<input type="file" accept="image/*" id="ig-file" ${mineDis}></label>
-      <label class="f" id="ig-crop-row" ${draft.file ? '' : 'hidden'}>Crop<select class="field" id="ig-crop">${Object.entries(SHAPES).map(([k, v]) => `<option value="${k}" ${k === (draft.shape || 'original') ? 'selected' : ''}>${v}</option>`).join('')}</select></label>`}
+      <div class="strip" id="ig-strip" hidden></div>
+      ${lockedEdit ? '' : `<label class="f">${own ? 'Pictures' : 'Picture'}<input type="file" accept="image/*" id="ig-file" ${own ? 'multiple' : ''} ${mineDis}></label>
+      <label class="f" id="ig-crop-row" ${draft.files ? '' : 'hidden'}>Crop<select class="field" id="ig-crop">${Object.entries(SHAPES).map(([k, v]) => `<option value="${k}" ${k === (draft.shape || 'original') ? 'selected' : ''}>${v}</option>`).join('')}</select></label>`}
       ${own && !lockedEdit ? `<label class="f">Or a video (Google Drive link)<input class="field" type="url" id="ig-video" value="${e.video ? esc(driveLink(e.video)) : ''}" placeholder="Shared with anyone with the link" ${mineDis}></label>` : ''}
       ${own && !lockedEdit ? `<label class="f">Invite collaborators<input class="field" id="ig-collab" value="${esc((e.invite || []).join(', '))}" placeholder="usernames, up to 3" autocapitalize="off" autocomplete="off" spellcheck="false" ${mineDis}></label>` : ''}
       <label class="f">Caption<textarea class="field" id="ig-text" rows="4" ${mineDis}>${esc(e.caption ?? (release ? buildCaption(settings.caption, release, ctx.handles) : ''))}</textarea></label>
@@ -363,23 +366,39 @@ export async function panel(ctx) {
     fill();
     fit(side);
     const file = q('#ig-file'), link = q('#ig-video');
+    // your own post can hold several pictures, each with its tags; kept in the draft so a redraw loses nothing
+    const saved_ = own && !isNew && !e.video ? (e.images || [e.image]).filter(Boolean).map((path) => ({ path, tags: [...(e.tags?.[path] || [])] })) : [];
+    const album = () => (draft.album ||= { list: saved_, at: 0 });
+    const showAlbum = () => drawAlbum(q('#ig-frame'), q('#ig-strip'), album(), { canEdit: !lockedEdit && !locked, after: fill });
     const prepare = async () => {
       try {
-        draft.chosen = await preparePicture(draft.file, draft.shape);
-        q('#ig-frame').innerHTML = `<img id="ig-shot" src="${draft.chosen.url}" alt="">`;
+        if (own) {
+          let shape = draft.shape || 'original';
+          const list = [];
+          for (const f of draft.files.slice(0, 20)) {
+            list.push({ ...(await preparePicture(f, shape)), tags: [] });
+            if (list.length === 1 && shape === 'original') { const one = await createImageBitmap(f); shape = one.width / one.height; }
+          }
+          draft.chosen = list[0]; draft.album = { list, at: 0 };
+          showAlbum();
+        } else {
+          draft.chosen = await preparePicture(draft.files[0], draft.shape);
+          q('#ig-frame').innerHTML = `<img id="ig-shot" src="${draft.chosen.url}" alt="">`;
+        }
         if (link) { link.value = ''; delete draft.fields['ig-video']; }   // one or the other
-      } catch { draft.file = null; toast('That file is not a picture this browser can read.', true); }
-      q('#ig-crop-row').hidden = !draft.file;
+      } catch { draft.files = null; toast('That file is not a picture this browser can read.', true); }
+      q('#ig-crop-row').hidden = !draft.files;
     };
     if (file) {
-      file.onchange = () => { if (file.files[0]) { draft.file = file.files[0]; prepare(); } };
+      file.onchange = () => { if (file.files[0]) { draft.files = [...file.files]; prepare(); } };
       q('#ig-crop').onchange = (ev) => { draft.shape = ev.target.value; prepare(); };
     }
+    if (own && !e.video && (saved_.length || draft.album)) showAlbum();
 
     const showVideo = () => {
       const id = driveId(link.value);
       if (!id) return;
-      draft.chosen = null; draft.file = null; if (file) file.value = ''; q('#ig-crop-row').hidden = true;
+      draft.chosen = null; draft.files = null; draft.album = null; q('#ig-strip').hidden = true; if (file) file.value = ''; q('#ig-crop-row').hidden = true;
       q('#ig-frame').innerHTML = player(id);
       fit(side);
     };
@@ -398,12 +417,15 @@ export async function panel(ctx) {
         const typedLink = link ? link.value.trim() : '', video = driveId(typedLink);
         const others = invite ? collaborators(invite.value) : e.invite || [];
         if (typedLink && !video) throw new Error('That is not a Google Drive file link. Use Share, then Copy link.');
-        if (!chosen && !video && !e.image) throw new Error('Choose a picture or paste a video link first.');
+        const list = video ? [] : album().list;
+        if (!video && !list.length) throw new Error('Choose a picture or paste a video link first.');
         const id = isNew ? 'own:' + randomId() : e.key;
-        const image = video ? null : chosen ? await savePicture(chosen.bytes, { conn, password }) : e.image;
+        for (const picture of list) picture.path ||= await savePicture(picture.bytes, { conn, password });
+        const images = list.map((p) => p.path), image = images[0] || null;
+        const tags = Object.fromEntries(list.filter((p) => p.tags.length).map((p) => [p.path, p.tags]));
         await setPlanner((p) => {
           if (!isNew && !p.posts[id]) throw new Error('This post was deleted on another device.');
-          p.posts[id] = patch({ ...p.posts[id] }, { date, time, caption, image, video: video || null, collaborators: others.length ? others : null, ...(moved ? { now: null, skip: null } : {}) });
+          p.posts[id] = patch({ ...p.posts[id] }, { date, time, caption, image, images: images.length > 1 ? images : null, tags: Object.keys(tags).length ? tags : null, video: video || null, collaborators: others.length ? others : null, ...(moved ? { now: null, skip: null } : {}) });
         });
         return id;
       }
@@ -440,7 +462,7 @@ export async function panel(ctx) {
         await saveAll(); saved();   // what is on screen is what goes out
         await mark('retry');
       }, 'It will try again shortly.'),
-      original: () => run(async () => { await setPlanner((p) => { delete p.replaced[e.key]; }); delete draft.fields['ig-text']; draft.chosen = null; draft.file = null; }, 'Back to the release’s own cover and caption.'),
+      original: () => run(async () => { await setPlanner((p) => { delete p.replaced[e.key]; }); delete draft.fields['ig-text']; draft.chosen = null; draft.files = null; }, 'Back to the release’s own cover and caption.'),
       delete: () => confirm(e.status === 'posted' ? 'Delete this from the calendar? It stays on Instagram.' : 'Delete this post from the calendar? It will not be posted.') && run(async () => {
         if (own) await setPlanner((p) => { delete p.posts[e.key]; });
         else {
@@ -468,7 +490,7 @@ export async function panel(ctx) {
     });
     if (link && draft.fields['ig-video']) showVideo();
     if (invite && 'ig-collab' in draft.fields) showWho();
-    if (draft.chosen) { const shot = q('#ig-shot'); if (shot) { shot.removeAttribute('data-pic'); shot.src = draft.chosen.url; } }
+    if (!own && draft.chosen) { const shot = q('#ig-shot'); if (shot) { shot.removeAttribute('data-pic'); shot.src = draft.chosen.url; } }
     side.querySelectorAll('[data-ig-act]').forEach((b) => (b.onclick = () => actions[b.dataset.igAct]()));
     // the release caption follows the username boxes until you write your own
     if (release && !e.caption) {

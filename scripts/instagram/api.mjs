@@ -79,7 +79,16 @@ export function makeApi({ token, fetch = globalThis.fetch, sleep = (ms) => new P
       if (!res.ok || !j.success) throw new Error(`Instagram would not take the video (${res.status}): ${String(j.debug_info?.message || j.message || 'no details').replaceAll(token, '[key]')}`);
       return id;
     },
-    createContainer: async (imageUrl, caption, collaborators) => (await call(`${HOST}/${VERSION}/${await userId()}/media`, { image_url: imageUrl, caption, collaborators })).id,
+    createContainer: async (imageUrl, caption, collaborators, tags) => (await call(`${HOST}/${VERSION}/${await userId()}/media`, { image_url: imageUrl, caption, collaborators, user_tags: tags })).id,
+    async createCarousel(items, caption, collaborators) {
+      const media = `${HOST}/${VERSION}/${await userId()}/media`, children = [];
+      for (const { url, tags } of items) {
+        const { id } = await call(media, { image_url: url, is_carousel_item: true, user_tags: tags });
+        await this.waitReady(id);
+        children.push(id);
+      }
+      return (await call(media, { media_type: 'CAROUSEL', children: children.join(','), caption, collaborators })).id;
+    },
     async waitReady(id) {
       for (let i = 0; i < 30; i++) {
         const { status_code: s } = await call(`${HOST}/${VERSION}/${id}?fields=status_code`);
