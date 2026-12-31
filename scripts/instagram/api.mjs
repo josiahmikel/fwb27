@@ -31,9 +31,30 @@ export function makeApi({ token, fetch = globalThis.fetch, sleep = (ms) => new P
   return {
     account,
     userId,
-    // the latest posts on the profile, however they were made
-    recent: async () => ((await call(`${HOST}/${VERSION}/${await userId()}/media?fields=id,caption,media_type,media_url,thumbnail_url,permalink,timestamp&limit=30`)).data || [])
-      .map((m) => ({ id: m.id, caption: m.caption || '', image: (m.media_type === 'VIDEO' ? m.thumbnail_url : m.media_url) || '', url: m.permalink, at: new Date(m.timestamp).toISOString() })),
+    // what shows on the profile: your own posts, and other accounts' posts you accepted as a collaborator. Newest first.
+    async recent(most = 300) {
+      const still = (m) => (m?.media_type === 'VIDEO' ? m.thumbnail_url : m?.media_url) || '';
+      const id = await userId();
+      const list = async (edge, fields) => {
+        const all = [];
+        let url = `${HOST}/${VERSION}/${id}/${edge}?fields=${fields}&limit=50`;
+        while (url?.startsWith(HOST + '/') && all.length < most) {   // the key only ever goes to Instagram
+          const page = await call(url);
+          for (const m of page.data || []) {
+            const cover = m.media_type === 'CAROUSEL_ALBUM' && m.children?.data?.[0];
+            all.push({ id: m.id, caption: m.caption || '', image: still(cover || m), url: m.permalink, at: new Date(m.timestamp).toISOString() });
+          }
+          url = page.paging?.next;
+        }
+        return all;
+      };
+      const fields = 'id,caption,media_type,media_url,thumbnail_url,permalink,timestamp';
+      const mine = await list('media', fields + ',children{media_type,media_url,thumbnail_url}');
+      let shared = [];
+      try { shared = await list('collaborative_media', fields); }
+      catch (e) { console.log('Could not read collab posts: ' + e.message); }
+      return [...mine, ...shared].sort((a, b) => b.at.localeCompare(a.at)).slice(0, most);
+    },
     createContainer: async (imageUrl, caption) => (await call(`${HOST}/${VERSION}/${await userId()}/media`, { image_url: imageUrl, caption })).id,
     async waitReady(id) {
       for (let i = 0; i < 30; i++) {
