@@ -50,7 +50,7 @@ async function load(root) {
   return { siteUrl, releases, autopost, handles };
 }
 
-export async function runJob({ root, now = Date.now(), api, save, reachable, liveKeys, password, deploy = async () => {}, publishFile = async () => {}, video = fetchVideo, dryRun = false }) {
+export async function runJob({ root, now = Date.now(), api, save, reachable, liveKeys, password, deploy = async () => {}, pause, publishFile = async () => {}, video = fetchVideo, dryRun = false }) {
   const { siteUrl, releases, autopost, handles } = await load(root);
   const planner = await loadPlanner(root, password);
 
@@ -73,30 +73,39 @@ export async function runJob({ root, now = Date.now(), api, save, reachable, liv
 
   // the owner's picture is put on the site shortly before it is needed, never sooner
   const needed = new Set();
-  let asked = false;
+  let asked = false, deploying = false;
   const askDeploy = async () => {
     if (asked) return;
     asked = true;
-    try { await deploy(); } catch (e) { console.log('Could not start a site deploy; trying again next run: ' + e.message); }
+    try { await deploy(); deploying = true; } catch (e) { console.log('Could not start a site deploy; trying again next run: ' + e.message); }
   };
-  // returns the public address once it can be downloaded, otherwise ''
-  const putUp = async (image) => {
-    const file = 'site/' + ownFile(image), full = path.join(root, file), url = new URL(ownFile(image), siteUrl).href;
-    needed.add(path.basename(file));
+  // Returns the public addresses once all can be downloaded, otherwise []. With wait, stays for the deploy to finish.
+  const putUp = async (images, wait) => {
+    const urls = [];
+    const online = async () => { for (const url of urls) if (!(await reachable(url))) return false; return true; };
     try {
-      let there = true;
-      try { await fs.access(full); } catch { there = false; }
-      if (!there) {
+      for (const image of images) {   // every picture first, so one deploy carries them all
+        const file = 'site/' + ownFile(image), full = path.join(root, file);
+        needed.add(path.basename(file));
+        urls.push(new URL(ownFile(image), siteUrl).href);
+        let there = true;
+        try { await fs.access(full); } catch { there = false; }
+        if (there) continue;
         const bytes = await unlockBytes(await readJson(path.join(root, image)), password);
-        if (dryRun) return '';
+        if (dryRun) continue;
         await fs.mkdir(path.dirname(full), { recursive: true });
         await fs.writeFile(full, bytes);
         await publishFile(file);
       }
-      if (await reachable(url)) return url;
-      if (!dryRun) await askDeploy();
+      if (await online()) return urls;
+      if (dryRun) return [];
+      await askDeploy();
+      for (let i = 0; wait && pause && deploying && i < 20; i++) {
+        await pause(15000);
+        if (await online()) return urls;
+      }
     } catch (e) { console.log('Could not prepare a picture: ' + e.message); }
-    return '';
+    return [];
   };
 
   // one post: container, marker saved, a last look at what the owner wants now, publish
@@ -150,7 +159,7 @@ export async function runJob({ root, now = Date.now(), api, save, reachable, liv
     if (!release.cover && !mine.image) continue;
     live ||= await liveKeys(siteUrl);
     if (!live.has(key)) continue;   // not deployed to the public site yet
-    let image = mine.image ? await putUp(mine.image) : new URL(framePath(release.cover), siteUrl).href;
+    let image = mine.image ? (await putUp([mine.image], true))[0] || '' : new URL(framePath(release.cover), siteUrl).href;
     if (!mine.image && !(await reachable(image))) image = '';
     if (!image) { await unavailable(key, entry); continue; }
     if (dryRun) { result.posted.push(key); continue; }
@@ -173,11 +182,11 @@ export async function runJob({ root, now = Date.now(), api, save, reachable, liv
     if (d.action === 'hold') result.held.push(key);
     const soon = !post.video && d.action === 'wait' && d.due - now <= EARLY;
     if (d.action !== 'post' && !soon) continue;
-    const pictures = post.video ? [] : post.images || [post.image], urls = [];
-    for (const picture of pictures) urls.push(await putUp(picture));
+    const pictures = post.video ? [] : post.images || [post.image];
+    const urls = pictures.length ? await putUp(pictures, !soon) : [];
     if (soon) continue;
     const image = urls[0] || '', tagsOf = (i) => post.tags?.[pictures[i]];
-    if (urls.some((u) => !u)) { await unavailable(key, entry); continue; }
+    if (urls.length < pictures.length) { await unavailable(key, entry); continue; }
     if (dryRun) { result.posted.push(key); continue; }
     await publishOne({
       key, image, entry, request: post, caption: post.caption || '', secrets: [post.caption, post.video, ...(post.collaborators || []), ...Object.values(post.tags || {}).flat().map((t) => t.username)],
@@ -205,6 +214,7 @@ export async function runJob({ root, now = Date.now(), api, save, reachable, liv
       await publishFile('site/ig-own/' + name);
       removed = true;
     }
+    asked = false;   // an earlier deploy may have been for putting this very picture up
     if (removed) await askDeploy();
   }
   return result;
@@ -267,7 +277,7 @@ async function main() {
 
   const publishFile = async (file) => push(file, 'Instagram: picture');
   const deploy = async () => { execFileSync('gh', ['workflow', 'run', 'update.yml', '--ref', 'main'], { cwd: root, stdio: 'inherit' }); };
-  const result = await runJob({ root, api, save, reachable, liveKeys, publishFile, deploy, password: process.env.ADMIN_PASSWORD, dryRun });
+  const result = await runJob({ root, api, save, reachable, liveKeys, publishFile, deploy, pause: (ms) => new Promise((r) => setTimeout(r, ms)), password: process.env.ADMIN_PASSWORD, dryRun });
   console.log(`${dryRun ? 'Would post' : 'Posted'}: ${result.posted.join(', ') || 'nothing'}`);
   if (result.held.length) console.log(`Waiting for you on the admin page: ${result.held.join(', ')}`);
   if (result.failed.length) { console.log(`Failed: ${result.failed.join(', ')}`); process.exitCode = 1; }

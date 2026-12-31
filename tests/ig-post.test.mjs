@@ -263,3 +263,12 @@ test('an own carousel goes out once all its pictures are up, then they all come 
   assert.equal(t.state().posts['own:c'].status, 'posted');
   assert.deepEqual(await fs.readdir(path.join(t.root, 'site/ig-own')), []);
 });
+test('a picture post waits for the deploy and goes out in the same run', async () => {
+  const t = await setup({ releases: [] });
+  await plan(t);
+  let waits = 0;
+  await ownRun(t, { reachable: async () => waits >= 2, pause: async () => { waits++; } });
+  assert.equal(waits, 2);
+  assert.equal(t.count('publish'), 1);
+  assert.equal(t.count('deploy'), 2);   // one to put the picture up, one to take it down again
+});
