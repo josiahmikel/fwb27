@@ -16,7 +16,7 @@ const STATE = 'data/instagram-state.json';
 const TOKEN = 'data/instagram-token.enc.json';
 const PLANNER = 'data/planner.enc.json';
 const FEED = 'data/ig-feed.enc.json';
-const FEED_STALE = 12 * 36e5;   // Instagram's picture links stop working after a few days
+const FEED_STALE = 24 * 36e5;   // Instagram's picture links stop working after a few days
 const EARLY = 30 * 60e3;   // an own picture goes up this long before its time, so the post is on time
 
 // the owner's posts and replacements; locked means they exist but cannot be read here
@@ -206,6 +206,7 @@ export async function runJob({ root, now = Date.now(), api, save, reachable, liv
 export async function syncFeed({ root, now = Date.now(), api, password, publishFile }) {
   if (!password) return;
   const posts = await api.recent();
+  console.log(`Feed: ${posts.length} posts on the profile`);
   const old = await readJson(path.join(root, FEED), null).then((f) => f && unlock(f, password)).catch(() => null);
   const key = (list) => JSON.stringify(list.map((p) => [p.id, p.caption]));
   if (old && key(old.posts) === key(posts) && now - Date.parse(old.fetchedAt) < FEED_STALE) return;

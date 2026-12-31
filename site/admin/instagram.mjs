@@ -111,7 +111,7 @@ const STYLE = `<style>
   .ig .week, .ig .month { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); }
   .ig .month { gap: 1px; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: var(--line); }
   .ig .week span { font-size: 12px; color: var(--ink2); padding: 0 8px 6px; }
-  .ig .day { aspect-ratio: 1 / 1.12; min-height: 104px; overflow: hidden; padding: 6px; background: var(--surface); display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+  .ig .day { min-height: clamp(104px, 10vw, 156px); padding: 6px; background: var(--surface); display: flex; flex-direction: column; gap: 5px; min-width: 0; }
   .ig .day.out { background: var(--bg); }
   .ig .day.out > * { opacity: .45; }
   .ig .day.today { box-shadow: inset 0 2px 0 var(--ink); }
@@ -136,7 +136,7 @@ const STYLE = `<style>
   .ig .day .chip-post.solo img, .ig .day .chip-post.solo .nopic { position: absolute; inset: 0; width: 100%; max-width: none; height: 100%; aspect-ratio: auto; }
   .ig .day .chip-post.solo .txt { position: absolute; left: 0; right: 0; bottom: 0; padding: 16px 7px 5px; background: linear-gradient(transparent, rgba(0,0,0,.85)); color: #d6d6da; }
   .ig .day .chip-post.solo .txt b { color: #fff; }
-  .ig .day .chip-post:not(.solo) { flex-direction: row; gap: 6px; }
+  .ig .day .chip-post:not(.solo) { flex: none; flex-direction: row; gap: 6px; }
   .ig .day .chip-post:not(.solo) img, .ig .day .chip-post:not(.solo) .nopic { width: 30px; flex: none; }
   .ig .tray { display: flex; flex-wrap: wrap; gap: 6px; }
   .ig .side { position: fixed; top: 0; right: 0; bottom: 0; width: min(var(--panel), 100%); z-index: 15; overflow-y: auto; padding: 18px 20px 30px; background: var(--surface); border-left: 1px solid var(--line); display: grid; align-content: start; gap: 12px; }
@@ -153,7 +153,7 @@ const STYLE = `<style>
   .ig .two { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
   .ig .acts { display: flex; flex-wrap: wrap; gap: 6px; }
   @media (max-width: 800px) {
-    .ig .day { aspect-ratio: auto; }
+    .ig .day { min-height: 0; }
     .ig .day .chip-post.solo { position: static; flex: none; padding: 4px; }
     .ig .day .chip-post.solo img, .ig .day .chip-post.solo .nopic { position: static; width: 44px; height: 44px; }
     .ig .day .chip-post.solo .txt { position: static; padding: 0; background: none; color: var(--ink2); }

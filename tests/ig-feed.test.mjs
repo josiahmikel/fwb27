@@ -34,10 +34,10 @@ test('the feed is saved locked, and rewritten only when it changes or its links 
   posts = [{ ...POST, image: 'https://cdn.example/new-signature.jpg' }];
   await go(NOW + HOUR);
   assert.equal(saved.length, 1);
-  await go(NOW + 13 * HOUR);
+  await go(NOW + 25 * HOUR);
   assert.equal(saved.length, 2);
   posts = [];
-  await go(NOW + 14 * HOUR);
+  await go(NOW + 26 * HOUR);
   assert.deepEqual(saved, [FILE, FILE, FILE]);
 });
 
@@ -54,4 +54,25 @@ test('real posts show on their day, replacing the planner copy of the same post'
     ['ig:1', 'instagram', 'posted', '2027-01-07', false, 'Secret words'],
     ['ig:2', 'instagram', 'posted', '2027-01-07', false, 'Instagram post'],
   ]);
+});
+
+test('older pages are read too, and an album that opens on a video shows its still', async () => {
+  const asked = [], item = (id, more) => ({ id, media_type: 'IMAGE', media_url: `https://cdn/${id}.jpg`, permalink: 'p', timestamp: '2027-01-07T20:00:00+0000', ...more });
+  const next = 'https://graph.facebook.com/v27.0/9/media?after=x';
+  const fetch = async (url) => {
+    asked.push(url);
+    const body = url.includes('assigned') ? { data: [{ id: '9', username: 'x' }] }
+      : url === next ? { data: [item('2')] }
+      : { data: [item('1', { media_type: 'CAROUSEL_ALBUM', media_url: 'https://cdn/1.mp4', children: { data: [{ media_type: 'VIDEO', media_url: 'https://cdn/1.mp4', thumbnail_url: 'https://cdn/still.jpg' }] } })], paging: { next } };
+    return new Response(JSON.stringify(body));
+  };
+  assert.deepEqual((await makeApi({ token: 't', fetch }).recent()).map((p) => p.image), ['https://cdn/still.jpg', 'https://cdn/2.jpg']);
+  assert.equal(asked.length, 3);
+});
+
+test('the key is never sent to another host', async () => {
+  const asked = [];
+  const fetch = async (url) => { asked.push(url); return new Response(JSON.stringify(url.includes('assigned') ? { data: [{ id: '9' }] } : { data: [], paging: { next: 'https://evil.example/more' } })); };
+  await makeApi({ token: 't', fetch }).recent();
+  assert.ok(!asked.some((u) => u.includes('evil')));
 });
