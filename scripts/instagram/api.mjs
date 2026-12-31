@@ -71,15 +71,15 @@ export function makeApi({ token, fetch = globalThis.fetch, sleep = (ms) => new P
       return all.sort((a, b) => b.at.localeCompare(a.at)).slice(0, most);
     },
     // a video's bytes go straight to Instagram, so it never has to be public anywhere else
-    async createVideo(bytes, caption) {
-      const { id, uri } = await call(`${HOST}/${VERSION}/${await userId()}/media`, { media_type: 'REELS', upload_type: 'resumable', caption });
+    async createVideo(bytes, caption, collaborators) {
+      const { id, uri } = await call(`${HOST}/${VERSION}/${await userId()}/media`, { media_type: 'REELS', upload_type: 'resumable', caption, collaborators });
       if (!uri?.startsWith('https://rupload.facebook.com/')) throw new Error('Instagram gave nowhere to send the video.');
       const res = await fetch(uri, { method: 'POST', headers: { Authorization: 'OAuth ' + token, offset: '0', file_size: String(bytes.length) }, body: bytes, signal: AbortSignal.timeout(10 * 60e3) });
       const j = await res.json().catch(() => ({}));
       if (!res.ok || !j.success) throw new Error(`Instagram would not take the video (${res.status}): ${String(j.debug_info?.message || j.message || 'no details').replaceAll(token, '[key]')}`);
       return id;
     },
-    createContainer: async (imageUrl, caption) => (await call(`${HOST}/${VERSION}/${await userId()}/media`, { image_url: imageUrl, caption })).id,
+    createContainer: async (imageUrl, caption, collaborators) => (await call(`${HOST}/${VERSION}/${await userId()}/media`, { image_url: imageUrl, caption, collaborators })).id,
     async waitReady(id) {
       for (let i = 0; i < 30; i++) {
         const { status_code: s } = await call(`${HOST}/${VERSION}/${id}?fields=status_code`);

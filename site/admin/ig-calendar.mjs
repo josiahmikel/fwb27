@@ -35,7 +35,7 @@ export function entries({ releaseRows, planner, state, now, removed = {}, feed =
     const status = entry?.status === 'posted' || d.done ? 'posted' : publishing ? 'posting' : d.action === 'hold' ? 'attention' : post.skip ? 'skipped' : 'scheduled';
     list.push({
       id, key: id, source: 'own', kind: 'yours', status, reason: publishing ? '' : d.reason || entry?.error || '', date: post.date, time: post.time,
-      title: (post.caption || '').split('\n')[0] || 'Untitled post', artist: '', caption: post.caption, image: post.image, video: post.video, live: true,
+      title: (post.caption || '').split('\n')[0] || 'Untitled post', artist: '', caption: post.caption, image: post.image, video: post.video, invite: post.collaborators, live: true,
       draggable: !['posted', 'posting'].includes(status),
     });
   }

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mentions, instagramPlayer, driveId, driveDownload, fetchVideo } from '../site/admin/ig-video.mjs';
+import { collaborators, mentions, instagramPlayer, driveId, driveDownload, fetchVideo } from '../site/admin/ig-video.mjs';
 import { decideOwn, laToUtc } from '../site/admin/ig-rules.mjs';
 import { makeApi } from '../scripts/instagram/api.mjs';
 
@@ -54,4 +54,19 @@ test('the @ Instagram leaves out of a caption is put back before names it knows'
   assert.equal(mentions('shoutout aprilfridae sylas.audio friendswbears, fer it. plug.', known), 'shoutout @aprilfridae @sylas.audio @friendswbears, fer it. @plug.');
   for (const same of ['@aprilfridae', '#aprilfridae', 'friendswbears.com', 'aprilfridaes', 'a.fwb.bio/plug', 'x@plug.io']) assert.equal(mentions(same, known), same);
   assert.equal(mentions('hi', []), 'hi');
+});
+
+test('collaborator usernames are read from what is typed, and a bad one is named', () => {
+  assert.deepEqual(collaborators(' @One, two.x  one '), ['One', 'two.x']);
+  assert.deepEqual(collaborators(''), []);
+  assert.throws(() => collaborators('not/a name'), /not\/a/);
+  assert.throws(() => collaborators('a b c d'), /up to 3/);
+});
+
+test('a post is created with its collaborators invited, and without any says nothing of them', async () => {
+  const bodies = [];
+  const api = makeApi({ token: 't', fetch: async (url, o = {}) => { if (o.body) bodies.push(JSON.parse(o.body)); return new Response(JSON.stringify(url.includes('assigned') ? { data: [{ id: '9' }] } : { id: 'c' })); } });
+  await api.createContainer('https://x/a.jpg', 'hi', ['one']);
+  await api.createContainer('https://x/a.jpg', 'hi');
+  assert.deepEqual(bodies, [{ image_url: 'https://x/a.jpg', caption: 'hi', collaborators: ['one'] }, { image_url: 'https://x/a.jpg', caption: 'hi' }]);
 });
