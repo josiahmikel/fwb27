@@ -21,6 +21,7 @@
       ]
     },
     "upc:682286741688": {
+      "genre": "Electronic",
       "links": {
         "spotify": "https://open.spotify.com/album/0WVtpmyhONhseWGmUigPcq",
         "amazon": "https://music.amazon.com/albums/B0HFDJF738?ref=dm_ff_amazonmusic_3p",
@@ -66,6 +67,7 @@
       ]
     },
     "upc:610405077134": {
+      "genre": "R&B",
       "videos": [
         {
           "title": "say goodbye (something like that)",
@@ -74,6 +76,7 @@
       ]
     },
     "upc:57914307664": {
+      "genre": "Alternative",
       "videos": [
         {
           "title": "my head's at the Jets",
@@ -82,6 +85,7 @@
       ]
     },
     "upc:57829806443": {
+      "genre": "Pop",
       "videos": [
         {
           "title": "getting by",
@@ -140,6 +144,15 @@
           "url": "https://share.codamusic.app/aid/40678637"
         }
       ]
+    },
+    "upc:641360844219": {
+      "genre": "R&B"
+    },
+    "upc:676126196431": {
+      "genre": "Electronic"
+    },
+    "upc:57914333854": {
+      "genre": "Electronic"
     }
   },
   "order": [],
