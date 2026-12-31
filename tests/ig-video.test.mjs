@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { instagramPlayer, driveId, driveDownload, fetchVideo } from '../site/admin/ig-video.mjs';
+import { mentions, instagramPlayer, driveId, driveDownload, fetchVideo } from '../site/admin/ig-video.mjs';
 import { decideOwn, laToUtc } from '../site/admin/ig-rules.mjs';
 import { makeApi } from '../scripts/instagram/api.mjs';
 
@@ -47,4 +47,11 @@ test('a post on Instagram can be played in Instagram’s own player', () => {
   assert.equal(instagramPlayer('https://www.instagram.com/reel/Ab_1-x/'), 'https://www.instagram.com/reel/Ab_1-x/embed/');
   assert.equal(instagramPlayer('https://www.instagram.com/p/Ab1'), 'https://www.instagram.com/p/Ab1/embed/');
   for (const url of ['', 'https://evil.example/p/x/', 'https://www.instagram.com/someone/', 'javascript:alert(1)']) assert.equal(instagramPlayer(url), '');
+});
+
+test('the @ Instagram leaves out of a caption is put back before names it knows', () => {
+  const known = ['aprilfridae', 'sylas.audio', 'friendswbears', 'plug'];
+  assert.equal(mentions('shoutout aprilfridae sylas.audio friendswbears, fer it. plug.', known), 'shoutout @aprilfridae @sylas.audio @friendswbears, fer it. @plug.');
+  for (const same of ['@aprilfridae', '#aprilfridae', 'friendswbears.com', 'aprilfridaes', 'a.fwb.bio/plug', 'x@plug.io']) assert.equal(mentions(same, known), same);
+  assert.equal(mentions('hi', []), 'hi');
 });

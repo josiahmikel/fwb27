@@ -30,3 +30,9 @@ export function instagramPlayer(link) {
   const m = String(link).match(/^https:\/\/www\.instagram\.com\/(p|reel|tv)\/([\w-]+)\/?$/);
   return m ? `https://www.instagram.com/${m[1]}/${m[2]}/embed/` : '';
 }
+
+// Instagram's API drops the @ from another account's caption: put it back before usernames we know
+export function mentions(caption, names) {
+  const known = names.filter(Boolean).sort((a, b) => b.length - a.length).map((n) => n.replace(/[.]/g, '\\.'));
+  return known.length ? caption.replace(new RegExp(`(?<![\\w.@#/])(${known.join('|')})(?![\\w@/]|\\.\\w)`, 'gi'), '@$1') : caption;
+}

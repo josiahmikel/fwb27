@@ -1,7 +1,7 @@
 // The admin page's Instagram tab, and the GitHub reading/writing it needs.
 import { queueRows, allPosts } from './ig-rows.mjs';
 import { cropPlan, SHAPES } from './ig-crop.mjs';
-import { driveId, driveLink, drivePlayer, driveStill, instagramPlayer } from './ig-video.mjs';
+import { driveId, driveLink, drivePlayer, driveStill, instagramPlayer, mentions } from './ig-video.mjs';
 import { monthGrid, shiftMonth, entries, moveEntry } from './ig-calendar.mjs';
 import { DEFAULTS, laDate, isPast, buildCaption, artistNames } from './ig-rules.mjs';
 
@@ -308,10 +308,10 @@ export async function panel(ctx) {
     all('.chip-post').forEach((c) => c.setAttribute('aria-pressed', String(c.dataset.id === e.id)));
     if (e.source === 'instagram') {   // already out: look, and open it there
       side.hidden = false; document.body.classList.add('inspecting');
-      side.innerHTML = `<div class="sh"><b>${esc(e.title)}</b><i class="mark live">Posted</i><span class="grow"></span><button class="x" type="button" data-ig-act="close" aria-label="Close">×</button></div>
-        <p class="note">${esc(longDate(e.date))}, ${esc(e.time)}</p>
-        <div class="post"><div class="who"><img class="dot" src="ig-avatar.jpg" alt=""><b>${esc(ctx.account)}</b></div><div class="shot">${e.play ? `<video src="${esc(e.play)}" poster="${esc(source(e))}" controls playsinline preload="none"></video>` : e.reel && instagramPlayer(e.url) ? embed(e.url, source(e)) : thumb(e)}</div></div>
-        <p class="said">${esc(e.caption)}</p>
+      const usernames = [ctx.account, ...Object.values(ctx.handles), ...(feed || []).flatMap((p) => p.names || [])];
+      side.innerHTML = `<div class="sh"><b>${esc(longDate(e.date))}, ${esc(e.time)}</b><i class="mark live">Posted</i><span class="grow"></span><button class="x" type="button" data-ig-act="close" aria-label="Close">×</button></div>
+        <div class="post"><div class="who"><img class="dot" src="ig-avatar.jpg" alt=""><b>${esc((e.names || [ctx.account]).join(' + '))}</b></div><div class="shot">${e.play ? `<video src="${esc(e.play)}" poster="${esc(source(e))}" controls playsinline preload="none"></video>` : e.reel && instagramPlayer(e.url) ? embed(e.url, source(e)) : thumb(e)}</div></div>
+        <p class="said">${esc(mentions(e.caption, usernames))}</p>
         <div class="acts"><a class="btn small" href="${esc(e.url)}" target="_blank" rel="noopener noreferrer">Open on Instagram</a></div>`;
       q('[data-ig-act="close"]', side).onclick = close;
       const video = q('.shot video', side);   // a link that has expired or will not play: use Instagram's player
