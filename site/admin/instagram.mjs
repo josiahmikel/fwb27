@@ -146,7 +146,7 @@ const STYLE = `<style>
   .ig .sh { display: flex; align-items: center; gap: 8px; min-width: 0; }
   .ig .sh b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
   .ig .sh .x { position: static; flex: none; }
-  .ig .post { border-radius: 12px; overflow: hidden; background: #000; }
+  .ig .post { border-radius: 12px; overflow: hidden; background: var(--surface); }
   .ig .who { display: flex; gap: 10px; align-items: center; padding: 9px 12px; font-size: 14px; }
   .ig .dot { width: 26px; height: 26px; border-radius: 50%; background: #3a3a3c; object-fit: cover; }
   .ig .shot img, .ig .shot video, .ig .shot .nopic { display: block; width: 100%; height: auto; border-radius: 0; }
@@ -309,7 +309,7 @@ export async function panel(ctx) {
     if (e.source === 'instagram') {   // already out: look, and open it there
       side.hidden = false; document.body.classList.add('inspecting');
       const usernames = [ctx.account, ...Object.values(ctx.handles), ...(feed || []).flatMap((p) => p.names || [])];
-      side.innerHTML = `<div class="sh"><b>${esc(longDate(e.date))}, ${esc(e.time)}</b><i class="mark live">Posted</i><span class="grow"></span><button class="x" type="button" data-ig-act="close" aria-label="Close">×</button></div>
+      side.innerHTML = `<div class="sh"><span class="note">${esc(longDate(e.date))}, ${esc(e.time)}</span><i class="mark live">Posted</i><span class="grow"></span><button class="x" type="button" data-ig-act="close" aria-label="Close">×</button></div>
         <div class="post"><div class="who"><img class="dot" src="ig-avatar.jpg" alt=""><b>${esc((e.names || [ctx.account]).join(' + '))}</b></div><div class="shot">${e.play ? `<video src="${esc(e.play)}" poster="${esc(source(e))}" controls playsinline preload="none"></video>` : e.reel && instagramPlayer(e.url) ? embed(e.url, source(e)) : thumb(e)}</div></div>
         <p class="said">${esc(mentions(e.caption, usernames))}</p>
         <div class="acts"><a class="btn small" href="${esc(e.url)}" target="_blank" rel="noopener noreferrer">Open on Instagram</a></div>`;
