@@ -22,10 +22,11 @@
       "error": "The cover or picture cannot be downloaded yet."
     },
     "own:1a67e47ecdaed7ef": {
-      "status": "posting",
+      "status": "posted",
       "attempts": 0,
       "at": "2026-12-31T02:04:34.382Z",
-      "used": "2026-12-31T02:04:10.535Z"
+      "used": "2026-12-31T02:04:10.535Z",
+      "mediaId": "17989944609136336"
     }
   }
 }
