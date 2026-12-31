@@ -9,9 +9,15 @@
 <style>
   body { margin: 0; min-height: 100vh; min-height: 100dvh; display: grid; place-items: center; background: #fff; color: #1d1d1f; }
   h1 { margin: 0; font: 700 96px/1 Helvetica, Arial, sans-serif; }
+  h1.emoji { font-size: min(60vw, 260px); }
 </style>
 </head>
 <body>
   <h1>404</h1>
+  <script src="/404-emoji.js"></script>
+  <script>
+    const found = emojiFor(location.pathname), big = document.querySelector('h1');
+    if (found) { big.textContent = found; big.className = 'emoji'; }
+  </script>
 </body>
 </html>
