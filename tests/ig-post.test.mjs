@@ -250,3 +250,16 @@ test('an own post carries its collaborators to Instagram', async () => {
   await t.go({ password: PW, video: async () => new Uint8Array(5) });
   assert.deepEqual(asked, [['friend']]);
 });
+
+test('an own carousel goes out once all its pictures are up, then they all come down', async () => {
+  const t = await setup({ releases: [], autopost: { enabled: false } });
+  const tags = { 'data/planner/def.json': [{ username: 'friend', x: .1, y: .2 }] };
+  const put = await plan(t, { posts: { 'own:c': { date: '2027-01-08', time: '10:00', caption: 'Set', image: 'data/planner/abc.json', images: ['data/planner/abc.json', 'data/planner/def.json'], tags } }, replaced: {} });
+  await put('data/planner/def.json', await lockBytes(new Uint8Array([4]), PW, 1000));
+  const asked = [];
+  t.api.createCarousel = async (items, caption) => { asked.push([items, caption]); return 'c9'; };
+  await ownRun(t);
+  assert.deepEqual(asked, [[[{ url: PUBLIC, tags: undefined }, { url: PUBLIC.replace('abc', 'def'), tags: tags['data/planner/def.json'] }], 'Set']]);
+  assert.equal(t.state().posts['own:c'].status, 'posted');
+  assert.deepEqual(await fs.readdir(path.join(t.root, 'site/ig-own')), []);
+});

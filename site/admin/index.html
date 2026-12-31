@@ -393,7 +393,7 @@ function openUpcoming(i) {
 
 /* ---------- Instagram ---------- */
 // after an update a browser can hold old copies of these for a while, which mixes old screens into the new page: ask again first
-const IG_FILES = ['instagram.mjs', 'ig-rows.mjs', 'ig-calendar.mjs', 'ig-rules.mjs', 'ig-crypto.mjs', 'ig-crop.mjs', 'ig-video.mjs'];
+const IG_FILES = ['instagram.mjs', 'ig-rows.mjs', 'ig-calendar.mjs', 'ig-rules.mjs', 'ig-crypto.mjs', 'ig-crop.mjs', 'ig-video.mjs', 'ig-album.mjs'];
 let igFresh;
 const igModule = () => (igFresh ||= Promise.all(IG_FILES.map((f) => fetch(f, { cache: 'no-cache' }).catch(() => {})))).then(() => import('./instagram.mjs'));
 async function panelInstagram() {

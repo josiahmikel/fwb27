@@ -22,3 +22,7 @@ test('a chosen shape wins over the original', () => {
   assert.deepEqual(out(1600, 1200, 'tall'), [1080, 1350]);
   assert.deepEqual(out(1080, 1350, 'wide'), [1080, 566]);
 });
+test('every picture of a carousel can be cut to the first one’s shape', () => {
+  assert.deepEqual(out(1000, 1000, 4 / 5), [1080, 1350]);
+  assert.deepEqual(out(500, 2000, 1.5), [1080, 720]);
+});

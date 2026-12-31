@@ -70,3 +70,21 @@ test('a post is created with its collaborators invited, and without any says not
   await api.createContainer('https://x/a.jpg', 'hi');
   assert.deepEqual(bodies, [{ image_url: 'https://x/a.jpg', caption: 'hi', collaborators: ['one'] }, { image_url: 'https://x/a.jpg', caption: 'hi' }]);
 });
+
+test('a carousel is made of its pictures, each with its own tags, and the words go on the whole', async () => {
+  const bodies = [];
+  const api = makeApi({ token: 't', sleep: async () => {}, fetch: async (url, o = {}) => {
+    if (o.body) bodies.push(JSON.parse(o.body));
+    return new Response(JSON.stringify(url.includes('assigned') ? { data: [{ id: '9' }] } : { id: 'c' + bodies.length, status_code: 'FINISHED' }));
+  } });
+  const tags = [{ username: 'one', x: .5, y: .25 }];
+  assert.equal(await api.createCarousel([{ url: 'https://x/a.jpg', tags }, { url: 'https://x/b.jpg' }], 'hi', ['two']), 'c3');
+  assert.deepEqual(bodies, [
+    { image_url: 'https://x/a.jpg', is_carousel_item: true, user_tags: tags },
+    { image_url: 'https://x/b.jpg', is_carousel_item: true },
+    { media_type: 'CAROUSEL', children: 'c1,c2', caption: 'hi', collaborators: ['two'] },
+  ]);
+  bodies.length = 0;
+  await api.createContainer('https://x/a.jpg', 'hi', undefined, tags);
+  assert.deepEqual(bodies, [{ image_url: 'https://x/a.jpg', caption: 'hi', user_tags: tags }]);
+});
