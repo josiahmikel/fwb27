@@ -347,8 +347,8 @@ export async function panel(ctx) {
     const unsure = /Check Instagram/.test(e.reason);
     const btn = (act, label, extra = '', d = dis) => `<button class="btn small ${extra}" type="button" data-ig-act="${act}" ${d}>${label}</button>`;
     side.hidden = false; document.body.classList.add('inspecting');
-    side.innerHTML = `<div class="sh"><b>${esc(e.title)}</b><i class="mark ${e.kind}">${KIND[e.kind]}</i><span class="grow"></span><button class="x" type="button" data-ig-act="close" aria-label="Close">×</button></div>
-      <p class="note">${STATUS[e.status]}${e.reason ? ' · ' + esc(e.reason) : ''}${!own && !e.live ? ' · Not out yet' : ''}</p>
+    side.innerHTML = `<div class="sh">${done ? `<span class="note">${esc(longDate(e.date))}, ${esc(e.time)}</span>` : `<b>${esc(e.title)}</b>`}<i class="mark ${e.kind}">${KIND[e.kind]}</i><span class="grow"></span><button class="x" type="button" data-ig-act="close" aria-label="Close">×</button></div>
+      ${e.status === 'posted' ? '' : `<p class="note">${STATUS[e.status]}${e.reason ? ' · ' + esc(e.reason) : ''}${!own && !e.live ? ' · Not out yet' : ''}</p>`}
       <div class="post"><div class="who"><img class="dot" src="ig-avatar.jpg" alt=""><b id="ig-who">${esc([ctx.account, ...(e.invite || [])].join(' & '))}</b></div>
         <div class="shot" id="ig-frame">${isNew ? '<img id="ig-shot" alt="">' : e.video ? player(e.video) : thumb(e).replace('<img ', '<img id="ig-shot" ')}</div></div>
       <div class="strip" id="ig-strip" hidden></div>
@@ -356,9 +356,9 @@ export async function panel(ctx) {
       <label class="f" id="ig-crop-row" ${draft.files ? '' : 'hidden'}>Crop<select class="field" id="ig-crop">${Object.entries(SHAPES).map(([k, v]) => `<option value="${k}" ${k === (draft.shape || 'original') ? 'selected' : ''}>${v}</option>`).join('')}</select></label>`}
       ${own && !lockedEdit ? `<label class="f">Or a video (Google Drive link)<input class="field" type="url" id="ig-video" value="${e.video ? esc(driveLink(e.video)) : ''}" placeholder="Shared with anyone with the link" ${mineDis}></label>` : ''}
       ${own && !lockedEdit ? `<label class="f">Invite collaborators<input class="field" id="ig-collab" value="${esc((e.invite || []).join(', '))}" placeholder="usernames, up to 3" autocapitalize="off" autocomplete="off" spellcheck="false" ${mineDis}></label>` : ''}
-      <label class="f">Caption<textarea class="field" id="ig-text" rows="4" ${mineDis}>${esc(e.caption ?? (release ? buildCaption(settings.caption, release, ctx.handles) : ''))}</textarea></label>
+      ${done ? `<p class="said">${esc(e.caption ?? (release ? buildCaption(settings.caption, release, ctx.handles) : ''))}</p>` : `<label class="f">Caption<textarea class="field" id="ig-text" rows="4" ${mineDis}>${esc(e.caption ?? (release ? buildCaption(settings.caption, release, ctx.handles) : ''))}</textarea></label>
       <div class="two"><label class="f">Date<input class="field" type="date" id="ig-date" value="${e.date}" ${dis}></label><label class="f">Time (Pacific)<input class="field" type="time" id="ig-at" value="${e.time}" ${dis}></label></div>
-      ${release ? artistNames(release.artist).map((n) => `<label class="f">${esc(n)} on Instagram<input class="field" data-handle="${esc(n.toLowerCase())}" value="${esc(ctx.handles[n.toLowerCase()] || '')}" placeholder="username, without @" autocapitalize="off" spellcheck="false" ${off}></label>`).join('') : ''}
+      ${release ? artistNames(release.artist).map((n) => `<label class="f">${esc(n)} on Instagram<input class="field" data-handle="${esc(n.toLowerCase())}" value="${esc(ctx.handles[n.toLowerCase()] || '')}" placeholder="username, without @" autocapitalize="off" spellcheck="false" ${off}></label>`).join('') : ''}`}
       <div class="acts">${done ? '' : btn('save', isNew ? 'Add to calendar' : 'Save', 'primary')}
         ${isNew ? btn('now', 'Post now', '', lockedEdit || !connected ? 'disabled' : '') : ''}
         ${done || isNew ? '' : unsure ? btn('posted', 'It posted') + btn('again', 'Post again') : btn('now', e.asked ? 'Posting…' : 'Post now', e.asked ? 'busy' : '', e.asked || lockedEdit || !connected || (!own && !e.live) ? 'disabled' : '') + btn('skip', e.status === 'skipped' ? 'Put back' : 'Skip')}
@@ -494,7 +494,7 @@ export async function panel(ctx) {
     if (!own && draft.chosen) { const shot = q('#ig-shot'); if (shot) { shot.removeAttribute('data-pic'); shot.src = draft.chosen.url; } }
     side.querySelectorAll('[data-ig-act]').forEach((b) => (b.onclick = () => actions[b.dataset.igAct]()));
     // the release caption follows the username boxes until you write your own
-    if (release && !e.caption) {
+    if (release && !e.caption && !done) {
       const box = q('#ig-text'), first = box.value;
       side.querySelectorAll('[data-handle]').forEach((i) => (i.oninput = () => { if (box.dataset.typed !== '1') box.value = standard(); }));
       box.oninput = () => { box.dataset.typed = box.value === first ? '' : '1'; };
