@@ -151,7 +151,10 @@ const STYLE = `<style>
   .ig .dot { width: 26px; height: 26px; border-radius: 50%; background: #3a3a3c; object-fit: cover; }
   .ig .shot img, .ig .shot video, .ig .shot .nopic { display: block; width: 100%; height: auto; border-radius: 0; }
   .ig .shot iframe { display: block; width: 100%; aspect-ratio: 9 / 16; border: 0; }
-  .ig .shot .clip { position: relative; overflow: hidden; aspect-ratio: 4 / 5; }
+  .ig .shot { overflow: hidden; }
+  /* every edge is trimmed so nothing of Instagram's page peeks in; the block covers the pop-up link under the video */
+  .ig .shot .clip { position: relative; overflow: hidden; aspect-ratio: 4 / 5; margin: -6px; }
+  .ig .shot .clip::after { content: ''; position: absolute; left: 0; bottom: 0; width: 270px; height: 22px; z-index: 1; }
   .ig .shot .clip iframe { position: absolute; left: 0; top: -54px; height: calc(100% + 480px); aspect-ratio: auto; }
   .ig .shot .nopic, .ig .shot img:not([src]) { aspect-ratio: 1; }
   .ig .f { display: grid; gap: 4px; font-size: 12px; color: var(--ink2); min-width: 0; }
