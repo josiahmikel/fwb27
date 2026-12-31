@@ -111,3 +111,10 @@ test('collab posts carry everyone’s name, the owner first, and each post is as
   assert.deepEqual(again, posts);
   assert.ok(!asked.some((u) => u.includes('/collaborators')));
 });
+
+test('an automatic post whose time has passed leaves the calendar, posted or not; later ones stay', () => {
+  const row = (id, at, more) => ({ id, key: id, title: id, artist: 'A', cover: 'c', live: true, group: 'queue', status: '', reason: '', at, ...more });
+  const rows = [row('posted', NOW - HOUR, { group: 'posted' }), row('missed', NOW - HOUR), row('later', NOW + HOUR), row('ask', NOW - HOUR, { group: 'attention', reason: 'Check Instagram before trying again.' })];
+  const list = entries({ releaseRows: rows, planner: { posts: {}, replaced: {} }, state: { posts: {} }, now: NOW, feed: [POST], enabled: false });
+  assert.deepEqual(list.filter((e) => e.source === 'release').map((e) => e.id).sort(), ['ask', 'later']);
+});

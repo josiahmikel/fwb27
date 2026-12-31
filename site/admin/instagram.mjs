@@ -146,7 +146,7 @@ const STYLE = `<style>
   .ig .sh { display: flex; align-items: center; gap: 8px; min-width: 0; }
   .ig .sh b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
   .ig .sh .x { position: static; flex: none; }
-  .ig .post { border-radius: 12px; overflow: hidden; background: var(--surface); }
+  .ig .post { border-radius: 12px; overflow: hidden; background: var(--bg); }
   .ig .who { display: flex; gap: 10px; align-items: center; padding: 9px 12px; font-size: 14px; }
   .ig .dot { width: 26px; height: 26px; border-radius: 50%; background: #3a3a3c; object-fit: cover; }
   .ig .shot img, .ig .shot video, .ig .shot .nopic { display: block; width: 100%; height: auto; border-radius: 0; }
@@ -234,7 +234,8 @@ export async function panel(ctx) {
   const settings = { ...DEFAULTS, ...autopost, releases: autopost.releases || {} };
   const releaseRows = allPosts(queueRows({ live: ctx.releases, upcoming: ctx.upcoming, autopost: settings, state, now, handles: ctx.handles }));
   const list = entries({ releaseRows, planner, state, now, removed: settings.releases, feed, enabled: settings.enabled });
-  const deleted = releaseRows.filter((r) => settings.releases[r.key]?.removed);
+  // only a post still to come can be put back
+  const deleted = releaseRows.filter((r) => settings.releases[r.key]?.removed && r.group !== 'posted' && !(r.at && r.at < now));
   const off = canEdit ? '' : 'disabled';
   const ownOff = canEdit && !locked ? '' : 'disabled';
 

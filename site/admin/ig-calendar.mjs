@@ -40,12 +40,13 @@ export function entries({ releaseRows, planner, state, now, removed = {}, feed =
     });
   }
   // what is really on Instagram wins over the planner's own record of the same post
-  // the calendar looks back at what really went out: an automatic post that never did is noise
-  const today = laDate(now);
-  const missed = (e) => e.source === 'release' && e.kind === 'auto' && e.date && e.date < today && !/Check Instagram/.test(e.reason)
-    && (['off', 'skipped'].includes(e.status) || (!enabled && ['scheduled', 'attention'].includes(e.status)));
+  // the calendar looks back only at what is really on Instagram, which comes from the feed below: an automatic
+  // post whose time has passed is dropped, unless it still needs the owner to look
+  const clock = `${laDate(now)} ${laTime(now)}`;
+  const gone = (e) => e.source === 'release' && !/Check Instagram/.test(e.reason) && ((e.status === 'posted' && feed.length > 0)
+    || (e.kind === 'auto' && e.date && `${e.date} ${e.time}` < clock && (['off', 'skipped'].includes(e.status) || (!enabled && ['scheduled', 'attention'].includes(e.status)))));
   const onFeed = new Set(feed.map((p) => p.id));
-  const planned = list.filter((e) => !missed(e) && !(e.status === 'posted' && onFeed.has(state.posts?.[e.key]?.mediaId)));
+  const planned = list.filter((e) => !gone(e) && !(e.status === 'posted' && onFeed.has(state.posts?.[e.key]?.mediaId)));
   for (const p of feed) {
     const at = Date.parse(p.at);
     planned.push({
