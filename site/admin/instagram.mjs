@@ -324,7 +324,7 @@ export async function panel(ctx) {
       side.hidden = false; document.body.classList.add('inspecting');
       const usernames = [ctx.account, ...Object.values(ctx.handles), ...(feed || []).flatMap((p) => p.names || [])];
       side.innerHTML = `<div class="sh"><span class="note">${esc(longDate(e.date))}, ${esc(e.time)}</span><i class="mark live">Posted</i><span class="grow"></span><button class="x" type="button" data-ig-act="close" aria-label="Close">×</button></div>
-        <div class="post"><div class="who"><img class="dot" src="ig-avatar.jpg" alt=""><b>${esc((e.names || [ctx.account]).join(' + '))}</b></div><div class="shot">${e.play ? `<video data-fit="${esc(source(e))}" src="${esc(e.play)}" poster="${esc(source(e))}" controls playsinline preload="none"></video>` : e.reel && instagramPlayer(e.url) ? embed(e.url, source(e)) : thumb(e)}</div></div>
+        <div class="post"><div class="who"><img class="dot" src="ig-avatar.jpg" alt=""><b>${esc((e.names || [ctx.account]).join(' & '))}</b></div><div class="shot">${e.play ? `<video data-fit="${esc(source(e))}" src="${esc(e.play)}" poster="${esc(source(e))}" controls playsinline preload="none"></video>` : e.reel && instagramPlayer(e.url) ? embed(e.url, source(e)) : thumb(e)}</div></div>
         <p class="said">${esc(mentions(e.caption, usernames))}</p>
         <div class="acts"><a class="btn small" href="${esc(e.url)}" target="_blank" rel="noopener noreferrer">Open on Instagram</a></div>`;
       q('[data-ig-act="close"]', side).onclick = close;
@@ -347,7 +347,7 @@ export async function panel(ctx) {
     side.hidden = false; document.body.classList.add('inspecting');
     side.innerHTML = `<div class="sh"><b>${esc(e.title)}</b><i class="mark ${e.kind}">${KIND[e.kind]}</i><span class="grow"></span><button class="x" type="button" data-ig-act="close" aria-label="Close">×</button></div>
       <p class="note">${STATUS[e.status]}${e.reason ? ' · ' + esc(e.reason) : ''}${!own && !e.live ? ' · Not out yet' : ''}</p>
-      <div class="post"><div class="who"><img class="dot" src="ig-avatar.jpg" alt=""><b id="ig-who">${esc([ctx.account, ...(e.invite || [])].join(' + '))}</b></div>
+      <div class="post"><div class="who"><img class="dot" src="ig-avatar.jpg" alt=""><b id="ig-who">${esc([ctx.account, ...(e.invite || [])].join(' & '))}</b></div>
         <div class="shot" id="ig-frame">${isNew ? '<img id="ig-shot" alt="">' : e.video ? player(e.video) : thumb(e).replace('<img ', '<img id="ig-shot" ')}</div></div>
       ${lockedEdit ? '' : `<label class="f">Picture<input type="file" accept="image/*" id="ig-file" ${mineDis}></label>
       <label class="f" id="ig-crop-row" ${draft.file ? '' : 'hidden'}>Crop<select class="field" id="ig-crop">${Object.entries(SHAPES).map(([k, v]) => `<option value="${k}" ${k === (draft.shape || 'original') ? 'selected' : ''}>${v}</option>`).join('')}</select></label>`}
@@ -385,7 +385,7 @@ export async function panel(ctx) {
     };
     if (link) link.oninput = showVideo;
     const invite = q('#ig-collab');
-    const showWho = () => { try { q('#ig-who').textContent = [ctx.account, ...collaborators(invite.value)].join(' + '); } catch {} };   // half-typed names wait
+    const showWho = () => { try { q('#ig-who').textContent = [ctx.account, ...collaborators(invite.value)].join(' & '); } catch {} };   // half-typed names wait
     if (invite) invite.addEventListener('input', showWho);
 
     // saves everything in the panel; returns the post's id, or null if something is missing
