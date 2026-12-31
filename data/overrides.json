@@ -22,8 +22,24 @@
     "upc:682286741688": {
       "links": {
         "spotify": "https://open.spotify.com/album/0WVtpmyhONhseWGmUigPcq",
-        "amazon": "https://music.amazon.com/albums/B0HFDJF738?ref=dm_ff_amazonmusic_3p"
+        "amazon": "https://music.amazon.com/albums/B0HFDJF738?ref=dm_ff_amazonmusic_3p",
+        "itunes": "https://geo.music.apple.com/us/album/right-now-single/6801142455?app=itunes&ls=1",
+        "pandora": "https://pandora.app.link/?$desktop_url=https%3A%2F%2Fwww.pandora.com%2Fartist%2Fapril-fridae%2Fright-now%2FAL9wnd2Xhmldkj9&$ios_deeplink_path=pandorav4%3A%2F%2Fbackstage%2Falbum%3Ftoken%3DAL%3A69203674&$android_deeplink_path=pandorav4%3A%2F%2Fbackstage%2Falbum%3Ftoken%3DAL%3A69203674&~channel=Partner%20Catalog%20Search%20API",
+        "tidal": "http://www.tidal.com/album/552564464",
+        "iheart": "https://www.iheart.com/artist/40425216/albums/424511275/",
+        "youtubeMusic": "https://music.youtube.com/playlist?list=OLAK5uy_n3OCluEbwM2tVeSplfeCFWwO_XhUcz_CE",
+        "kkbox": "https://www.kkbox.com/tw/tc/album/Gl22_6QAs-18CGWzoZ"
       },
+      "customLinks": [
+        {
+          "name": "Boomplay",
+          "url": "https://www.boomplay.com/albums/138174916?srModel=openapi_featurefm"
+        },
+        {
+          "name": "Lissen",
+          "url": "https://app.lissen.com/explore/album/17e9ac71-5a2f-4065-867d-a3c454db2f4f"
+        }
+      ],
       "videos": [
         {
           "title": "right now",
