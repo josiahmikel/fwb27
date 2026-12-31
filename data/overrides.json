@@ -107,7 +107,7 @@
         "skip": true
       }
     },
-    "enabled": false,
+    "enabled": true,
     "defaultTime": "10:00",
     "caption": "{artist}'s {title} out now"
   }
