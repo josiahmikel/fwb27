@@ -360,6 +360,7 @@ export async function panel(ctx) {
       <div class="two"><label class="f">Date<input class="field" type="date" id="ig-date" value="${e.date}" ${dis}></label><label class="f">Time (Pacific)<input class="field" type="time" id="ig-at" value="${e.time}" ${dis}></label></div>
       ${release ? artistNames(release.artist).map((n) => `<label class="f">${esc(n)} on Instagram<input class="field" data-handle="${esc(n.toLowerCase())}" value="${esc(ctx.handles[n.toLowerCase()] || '')}" placeholder="username, without @" autocapitalize="off" spellcheck="false" ${off}></label>`).join('') : ''}
       <div class="acts">${done ? '' : btn('save', isNew ? 'Add to calendar' : 'Save', 'primary')}
+        ${isNew ? btn('now', 'Post now', '', lockedEdit || !connected ? 'disabled' : '') : ''}
         ${done || isNew ? '' : unsure ? btn('posted', 'It posted') + btn('again', 'Post again') : btn('now', e.asked ? 'Posting…' : 'Post now', e.asked ? 'busy' : '', e.asked || lockedEdit || !connected || (!own && !e.live) ? 'disabled' : '') + btn('skip', e.status === 'skipped' ? 'Put back' : 'Skip')}
         ${!own && e.kind === 'yours' && !done ? btn('original', 'Use release original', '', mineDis) : ''}
         ${isNew || e.status === 'posting' ? '' : btn('delete', 'Delete', 'danger', !canEdit || (own ? locked : !e.key) ? 'disabled' : '')}</div>`;
