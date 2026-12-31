@@ -63,7 +63,7 @@ export function decide({ release, key, autopost, entry, now, handles, twin }) {
   const status = entry?.status;
   // each "Post now" or "Post again" is acted on once: the job records which one it used (no clock comparisons)
   const pressed = Boolean(c.now) && c.now !== entry?.used;
-  if (status === 'posted') return out('ignore');
+  if (status === 'posted' || c.removed) return out('ignore');
   if (status === 'backlog' && !pressed && !c.date) return out('ignore');   // a date set by hand brings it back
   const resolved = c.resolve && c.resolve.at !== entry?.usedResolve ? c.resolve.action : null;
   if (resolved === 'posted') return out('ignore');

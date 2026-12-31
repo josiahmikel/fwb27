@@ -102,6 +102,7 @@ const STYLE = `<style>
   @media (max-width: 1200px) { .ig .board { grid-template-columns: minmax(0, 1fr); } }
   .ig .settings { display: flex; flex-wrap: wrap; gap: 14px; align-items: flex-end; padding: 16px; margin-bottom: 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
   .ig .settings[hidden] { display: none; }
+  .ig .gone { display: grid; gap: 6px; } .ig .gone p { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
   .ig .settings label { display: grid; gap: 4px; font-size: 12px; color: var(--ink2); }
   .ig .settings .wide { flex: 1; min-width: 220px; }
   .ig textarea.field { width: 100%; }
@@ -144,7 +145,7 @@ const STYLE = `<style>
   .ig .sh .x { position: static; flex: none; }
   .ig .post { border-radius: 12px; overflow: hidden; background: #000; }
   .ig .who { display: flex; gap: 10px; align-items: center; padding: 9px 12px; font-size: 14px; }
-  .ig .dot { width: 26px; height: 26px; border-radius: 50%; background: #3a3a3c; }
+  .ig .dot { width: 26px; height: 26px; border-radius: 50%; background: #3a3a3c; object-fit: cover; }
   .ig .shot img, .ig .shot .nopic { display: block; width: 100%; height: auto; aspect-ratio: 1; object-fit: cover; border-radius: 0; }
   .ig .f { display: grid; gap: 4px; font-size: 12px; color: var(--ink2); min-width: 0; }
   .ig .f .field { flex: none; width: 100%; }
@@ -206,7 +207,8 @@ export async function panel(ctx) {
   month ||= laDate(now).slice(0, 7);
   const settings = { ...DEFAULTS, ...autopost, releases: autopost.releases || {} };
   const releaseRows = allPosts(queueRows({ live: ctx.releases, upcoming: ctx.upcoming, autopost: settings, state, now, handles: ctx.handles }));
-  const list = entries({ releaseRows, planner, state, now });
+  const list = entries({ releaseRows, planner, state, now, removed: settings.releases });
+  const deleted = releaseRows.filter((r) => settings.releases[r.key]?.removed);
   const off = canEdit ? '' : 'disabled';
   const ownOff = canEdit && !locked ? '' : 'disabled';
 
@@ -223,7 +225,7 @@ export async function panel(ctx) {
   const coming = list.filter((e) => e.date >= today && ['scheduled', 'attention', 'posting'].includes(e.status)).slice(0, 8);
   const queueRow = (e) => `<button type="button" class="soon-post" data-open="${esc(e.id)}">${thumb(e)}<span><b>${esc(e.title)}</b><small>${esc(longDate(e.date))}, ${esc(e.time)}</small></span><i class="mark ${e.kind}">${e.kind === 'auto' ? 'Auto' : 'Yours'}</i></button>`;
   const notes = [
-    canEdit ? '' : password ? 'View only. Connect GitHub in Settings to change the calendar.' : 'View only. Unlock, then connect GitHub in Settings, to change the calendar.',
+    canEdit ? '' : password ? 'View only. Connect GitHub in Settings.' : 'View only. Unlock to edit.',
     canEdit && !connected ? 'Instagram is not connected yet.' : '',
     locked,
     state.locked ? 'The posting job cannot read your posts. Check that the ADMIN_PASSWORD secret on GitHub matches your admin password.' : '',
@@ -237,12 +239,13 @@ export async function panel(ctx) {
     <div class="settings" ${settingsOpen ? '' : 'hidden'}><label class="switch"><input type="checkbox" id="ig-on" ${settings.enabled ? 'checked' : ''} ${off}> Auto-post releases</label>
       <label>Default time (Pacific)<input class="field" type="time" id="ig-time" value="${esc(settings.defaultTime)}" ${off}></label>
       <label class="wide">Default release caption<textarea class="field" id="ig-caption" rows="3" ${off}>${esc(settings.caption)}</textarea></label>
-      <button class="btn primary" id="ig-save" type="button" ${off}>Save</button></div>
+      <button class="btn primary" id="ig-save" type="button" ${off}>Save</button>
+      ${deleted.length ? `<div class="wide gone"><span>Deleted release posts</span>${deleted.map((r) => `<p>${esc(r.title)}<button class="btn small" type="button" data-restore="${esc(r.key)}" ${off}>Put back</button></p>`).join('')}</div>` : ''}</div>
     <div class="board"><div class="cal">
     <div class="week">${WEEK.map((d) => `<span>${d}</span>`).join('')}</div>
     <div class="month">${monthGrid(month).flat().map(cell).join('')}</div>
     ${undated.length ? `<h4>No date yet</h4><div class="tray">${undated.map((e) => chip(e)).join('')}</div>` : ''}
-    </div><div class="upnext"><h4>Up next</h4>${coming.map(queueRow).join('') || '<p class="note">Nothing scheduled. Use + New post to plan one.</p>'}</div></div>
+    </div><div class="upnext"><h4>Up next</h4>${coming.map(queueRow).join('') || '<p class="note">Nothing scheduled.</p>'}</div></div>
     <aside class="side" hidden></aside></div>`);
   if (!shown) return;
 
@@ -291,7 +294,7 @@ export async function panel(ctx) {
     side.hidden = false; document.body.classList.add('inspecting');
     side.innerHTML = `<div class="sh"><b>${esc(e.title)}</b><i class="mark ${e.kind}">${e.kind === 'auto' ? 'Auto' : 'Yours'}</i><span class="grow"></span><button class="x" type="button" data-ig-act="close" aria-label="Close">×</button></div>
       <p class="note">${STATUS[e.status]}${e.reason ? ' · ' + esc(e.reason) : ''}${!own && !e.live ? ' · Not out yet' : ''}</p>
-      <div class="post"><div class="who"><span class="dot"></span><b>${esc(ctx.account)}</b></div>
+      <div class="post"><div class="who"><img class="dot" src="ig-avatar.jpg" alt=""><b>${esc(ctx.account)}</b></div>
         <div class="shot">${isNew ? '<img id="ig-shot" alt="">' : thumb(e).replace('<img ', '<img id="ig-shot" ')}</div></div>
       ${lockedEdit ? '' : `<label class="f">Picture<input type="file" accept="image/*" id="ig-file" ${mineDis}></label>`}
       <label class="f">Caption<textarea class="field" id="ig-text" rows="4" ${mineDis}>${esc(e.caption ?? (release ? buildCaption(settings.caption, release, ctx.handles) : ''))}</textarea></label>
@@ -300,7 +303,7 @@ export async function panel(ctx) {
       <div class="acts">${done ? '' : btn('save', isNew ? 'Add to calendar' : 'Save', 'primary')}
         ${done || isNew ? '' : unsure ? btn('posted', 'It posted') + btn('again', 'Post again') : btn('now', 'Post now', '', lockedEdit || !connected || (!own && !e.live) ? 'disabled' : '') + btn('skip', e.status === 'skipped' ? 'Put back' : 'Skip')}
         ${!own && e.kind === 'yours' && !done ? btn('original', 'Use release original', '', mineDis) : ''}
-        ${own && !isNew && !done ? btn('delete', 'Delete', 'danger', mineDis) : ''}</div>`;
+        ${isNew || e.status === 'posting' ? '' : btn('delete', 'Delete', 'danger', !canEdit || (own ? locked : !e.key) ? 'disabled' : '')}</div>`;
     fill();
     const file = q('#ig-file');
     if (file) file.onchange = async () => {
@@ -358,7 +361,14 @@ export async function panel(ctx) {
         await mark('retry');
       }, 'It will try again shortly.'),
       original: () => run(async () => { await setPlanner((p) => { delete p.replaced[e.key]; }); delete draft.fields['ig-text']; draft.chosen = null; }, 'Back to the release’s own cover and caption.'),
-      delete: () => confirm('Delete this post from the calendar?') && run(async () => { await setPlanner((p) => { delete p.posts[e.key]; }); selected = ''; }, 'Deleted.'),
+      delete: () => confirm(e.status === 'posted' ? 'Delete this from the calendar? It stays on Instagram.' : 'Delete this post from the calendar? It will not be posted.') && run(async () => {
+        if (own) await setPlanner((p) => { delete p.posts[e.key]; });
+        else {
+          await setRelease(e.key, { removed: true, now: null });
+          if (e.kind === 'yours' && !locked) await setPlanner((p) => { delete p.replaced[e.key]; });
+        }
+        close();
+      }, 'Deleted.'),
     };
     const resolve = (action, message) => run(() => mark(action), message);
     const mark = async (action) => {
@@ -382,6 +392,7 @@ export async function panel(ctx) {
   };
 
   all('[data-open]').forEach((b) => (b.onclick = () => { selected = b.dataset.open; open(); }));
+  all('[data-restore]').forEach((b) => (b.onclick = () => run(() => setRelease(b.dataset.restore, { removed: null }), 'Back on the calendar.')));
   q('#ig-prev').onclick = () => { month = shiftMonth(month, -1); again(); };
   q('#ig-next').onclick = () => { month = shiftMonth(month, 1); again(); };
   q('#ig-today').onclick = () => { month = today.slice(0, 7); again(); };

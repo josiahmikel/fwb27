@@ -98,3 +98,7 @@ test('each artist in a shared credit is tagged', () => {
   assert.deepEqual(artistNames('April Fridae, zayok & Someone'), ['April Fridae', 'zayok', 'Someone']);
   assert.equal(buildCaption('{artist}', { artist: 'April Fridae, zayok & Someone' }, { 'april fridae': 'aprilfridae', zayok: 'zayoklove' }), '@aprilfridae, @zayoklove & Someone');
 });
+test('a release post deleted from the calendar is never published', () => {
+  assert.equal(run({ autopost: cfg({ removed: true }) }).action, 'ignore');
+  assert.equal(run({ autopost: cfg({ removed: true, now: iso('2027-01-08', '09:00') }) }).action, 'ignore');
+});

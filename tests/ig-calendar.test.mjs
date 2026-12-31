@@ -47,3 +47,10 @@ test('a post being published is not shown as a problem', () => {
   const [e] = make({ planner: { posts: { 'own:a': { date: '2027-01-08', time: '09:00', caption: '', image: 'i' } }, replaced: {} }, state: { posts: { 'own:a': { status: 'posting', at: new Date(NOW - 60e3).toISOString() } } } });
   assert.equal(e.status, 'posting');
 });
+test('a deleted release post leaves the calendar, posted or not', () => {
+  const list = entries({
+    releaseRows: [row(), row({ id: 'upc:2', key: 'upc:2', group: 'posted', status: 'posted' }), row({ id: 'upc:3', key: 'upc:3' })],
+    planner: { posts: {}, replaced: {} }, state: { posts: {} }, now: NOW, removed: { 'upc:1': { removed: true }, 'upc:2': { removed: true }, 'upc:3': { skip: true } },
+  });
+  assert.deepEqual(list.map((e) => e.id), ['upc:3']);
+});

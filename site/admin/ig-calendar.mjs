@@ -17,8 +17,8 @@ export function shiftMonth(month, by) {
 
 export const laTime = (ms) => new Date(ms).toLocaleTimeString('en-GB', { timeZone: 'America/Los_Angeles', hour: '2-digit', minute: '2-digit' });
 
-export function entries({ releaseRows, planner, state, now }) {
-  const list = releaseRows.map((r) => {
+export function entries({ releaseRows, planner, state, now, removed = {} }) {
+  const list = releaseRows.filter((r) => !removed[r.key]?.removed).map((r) => {
     const mine = planner.replaced?.[r.key];
     const status = r.group === 'posted' ? 'posted' : r.group === 'attention' ? 'attention' : r.status === 'skip' ? 'skipped'
       : r.status === 'posting' ? 'posting' : r.group === 'others' ? 'off' : 'scheduled';

@@ -41,7 +41,6 @@ textarea.field { height: auto; padding: 8px 10px; resize: vertical; }
 #err { margin-top: 10px; min-height: 1.2em; color: var(--bad); font-size: 13px; }
 #app { display: grid; grid-template-columns: var(--side) minmax(0, 1fr); min-height: 100vh; }
 .nav { position: sticky; top: 0; height: 100vh; display: flex; flex-direction: column; gap: 2px; padding: 16px 10px; border-right: 1px solid var(--line); background: var(--surface); }
-.brand { padding: 2px 10px 18px; font-size: 14px; font-weight: 650; letter-spacing: -.01em; }
 .nav button, .nav a { display: flex; align-items: center; gap: 9px; height: 32px; padding: 0 10px; border: 0; border-radius: 7px; background: none; color: var(--ink2); font-size: 14px; text-align: left; text-decoration: none; cursor: pointer; }
 .nav button:hover, .nav a:hover { color: var(--ink); background: var(--raise); }
 .nav button[aria-current="page"] { background: var(--raise); color: var(--ink); font-weight: 550; }
@@ -155,7 +154,7 @@ dt { color: var(--ink2); } dd { overflow-wrap: anywhere; }
 @media (max-width: 800px) {
   #app { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr; }
   .nav { position: static; height: auto; flex-direction: row; flex-wrap: wrap; padding: 8px; border-right: 0; border-bottom: 1px solid var(--line); }
-  .brand, .nav .grow { display: none; }
+  .nav .grow { display: none; }
   main, body.inspecting main { padding: 0 14px 60px; }
   .pagehead { position: static; }
   .pagehead input[type=search] { width: 100%; }
@@ -166,7 +165,6 @@ dt { color: var(--ink2); } dd { overflow-wrap: anywhere; }
   .form { grid-template-columns: 1fr; }
 }
 /* polish */
-.nav svg { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; }
 .nav button b { margin-left: auto; font-size: 11px; font-weight: 600; color: var(--warn); font-variant-numeric: tabular-nums; }
 .pagehead { min-height: 68px; }
 .pagehead h1 { font-size: 20px; }
@@ -213,11 +211,10 @@ dt { color: var(--ink2); } dd { overflow-wrap: anywhere; }
 </div>
 <div id="app" hidden>
   <nav class="nav" aria-label="Sections">
-    <p class="brand">Friends With Bears</p>
-    <button data-page="releases" title="Shortcut: 1" aria-current="page"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6"/><circle cx="8" cy="8" r="1.6"/></svg><span>Releases</span><b id="nsoon"></b></button>
-    <button data-page="instagram" title="Shortcut: 2"><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="2.5" y="3" width="11" height="10.5" rx="2"/><path d="M2.5 6.5h11M5.5 1.8v2.4M10.5 1.8v2.4"/></svg><span>Schedule</span></button>
-    <button data-page="artists" title="Shortcut: 3"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="5.5" r="2.7"/><path d="M2.8 14c.6-2.9 2.6-4.3 5.2-4.3s4.6 1.4 5.2 4.3"/></svg><span>Artists</span></button>
-    <button data-page="settings" title="Shortcut: 4"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 5h6M11.5 5h2M2.5 11h2M7.5 11h6"/><circle cx="10" cy="5" r="1.6"/><circle cx="6" cy="11" r="1.6"/></svg><span>Settings</span></button>
+    <button data-page="releases" title="Shortcut: 1" aria-current="page"><span>Releases</span><b id="nsoon"></b></button>
+    <button data-page="instagram" title="Shortcut: 2"><span>Schedule</span></button>
+    <button data-page="artists" title="Shortcut: 3"><span>Artists</span></button>
+    <button data-page="settings" title="Shortcut: 4"><span>Settings</span></button>
     <span class="grow"></span>
     <a href="../" target="_blank" rel="noopener">Open site</a>
     <button id="refresh" type="button">Sync</button>
@@ -575,7 +572,7 @@ const countdown = (d) => { if (!d) return 'No date'; const n = daysTo(d); return
 
 function viewReleases() {
   $('view').innerHTML = `<div class="pagehead"><h1>Releases</h1><span class="count" id="rcount"></span><span class="grow"></span>
-    <input class="field" type="search" id="rfind" placeholder="Search title or artist" aria-label="Search releases" value="${esc(find)}">
+    <input class="field" type="search" id="rfind" placeholder="Search" aria-label="Search releases" value="${esc(find)}">
     <span class="seg" role="group" aria-label="Show"><button data-only="all" aria-pressed="${only === 'all'}">All</button><button data-only="fix" aria-pressed="${only === 'fix'}">Needs links</button></span>
     <span class="seg" role="group" aria-label="Layout"><button data-layout="grid" aria-pressed="${layout === 'grid'}">Covers</button><button data-layout="list" aria-pressed="${layout === 'list'}">List</button></span>
     <button class="btn primary" id="radd" type="button">+ Release</button></div><div id="rbody"></div>`;
@@ -601,7 +598,7 @@ function drawReleases() {
   const ordered = [...soon].sort((a, b) => (a.date || '9').localeCompare(b.date || '9'));
   const next = !q && only === 'all' ? ordered[0] : null;
   const nextUp = next ? `<button type="button" class="next" data-up-i="${next.i}" aria-pressed="false"><span class="art">${next.cover ? art(next) : 'No artwork'}</span>
-    <span><em>Next release</em><strong>${esc(next.title)}</strong><em>${esc(next.artist || 'No artist yet')}</em></span>
+    <span><strong>${esc(next.title)}</strong><em>${esc(next.artist || 'No artist yet')}</em></span>
     <span class="due"><strong>${esc(countdown(next.date))}</strong><em>${esc(shortDate(next.date))}</em></span></button>` : '';
   const shown = only === 'fix' ? out.filter((r) => missing(r).length) : out;
   $('rcount').textContent = out.length + ' out';
@@ -609,48 +606,42 @@ function drawReleases() {
     ? block('Missing something', shown, false)
     : nextUp + block('Also coming', ordered.slice(next ? 1 : 0), true)
       + (shown.length ? `<section class="section">${q || ov.order?.length ? wrap(shown) : byYear(shown)}</section>` : '') + block('Hidden from the site', hidden, false);
-  $('rbody').innerHTML = (pass ? '' : '<p class="note" style="margin-bottom:20px">Upcoming releases are locked. Use Unlock in the sidebar to see them.</p>')
-    + (body || `<p class="blank">${q ? `No release matches “${esc(find)}”.` : only === 'fix' ? 'Every release has artwork, tracks and a Spotify link.' : 'No releases yet. Add one with + Release.'}</p>`);
+  $('rbody').innerHTML = (pass ? '' : '<p class="note" style="margin-bottom:20px">Unlock to see upcoming releases.</p>')
+    + (body || `<p class="blank">${q ? `No release matches “${esc(find)}”.` : only === 'fix' ? 'Nothing missing.' : 'No releases yet.'}</p>`);
   const mark = (n) => { document.querySelectorAll('.rel, button.line').forEach((x) => x.setAttribute('aria-pressed', String(x === n))); };
   document.querySelectorAll('#rbody [data-key]').forEach((n) => (n.onclick = () => { openEditor(n.dataset.key); mark(n); }));
   document.querySelectorAll('#rbody [data-up-i]').forEach((n) => (n.onclick = () => { openUpcoming(+n.dataset.upI); mark(n); }));
 }
 
-const watchedSet = () => new Set((site.artists || []).map((n) => n.toLowerCase()));
-const stoppedSet = () => new Set((ov.stopWatching || []).map((n) => n.toLowerCase()));
 const handlesNow = () => ({ ...(site.instagram || {}), ...(ov.site?.instagram || {}) });
 async function changeOv(fn, what, after) { const next = structuredClone(ov); fn(next); try { await persist(next, what); render(); if (after) after(); } catch (e) { toast(e.message, true); } }
-const stopFn = (n) => (o) => { o.artists = (o.artists || []).filter((x) => x.toLowerCase() !== n.toLowerCase()); o.stopWatching = [...new Set([...(o.stopWatching || []), n])]; };
-const watchFn = (n) => (o) => { o.stopWatching = (o.stopWatching || []).filter((x) => x.toLowerCase() !== n.toLowerCase()); if (!(site.artists || []).some((x) => x.toLowerCase() === n.toLowerCase())) o.artists = [...new Set([...(o.artists || []), n])]; };
+const sq = (n) => String(n).toLowerCase().replace(/[^a-z0-9]+/g, '') || String(n).toLowerCase();
+const stopFn = (n) => (o) => { o.artists = (o.artists || []).filter((x) => sq(x) !== sq(n)); o.stopWatching = [...new Set([...(o.stopWatching || []), n])]; };
+const watchFn = (n) => (o) => { o.stopWatching = (o.stopWatching || []).filter((x) => sq(x) !== sq(n)); if (!(site.artists || []).some((x) => x.toLowerCase() === n.toLowerCase())) o.artists = [...new Set([...(o.artists || []), n])]; };
 
-function openArtist(name) {
-  const k = name.toLowerCase(), handle = handlesNow()[k] || '', stopped = stoppedSet().has(k), watched = watchedSet().has(k);
-  drawer(`<div class="sheet card"><h3>Artist</h3><div class="form"><label>Name</label><b style="font-size:18px">${esc(name)}</b>
-    <label>Instagram handle</label><input class="field" id="a-ig" placeholder="handle" value="${esc(handle)}">
-    <label>New releases</label><span style="display:flex;gap:10px;align-items:center"><span class="note">${stopped ? 'Not watching' : watched ? 'Watching' : 'Not on the watch list'}</span>${stopped || !watched ? '<button class="btn small" id="a-watch">Watch for new releases</button>' : '<button class="btn small danger" id="a-stop">Stop watching</button>'}</span></div>
-    <div class="foot"><button class="btn" id="a-all">All artists…</button><span class="grow"></span><button class="btn" id="a-cancel">Cancel</button><button class="btn primary" id="a-save">Save</button></div></div>`);
-  $('a-cancel').onclick = closeEditor; $('a-all').onclick = () => showPage('artists');
-  if ($('a-stop')) $('a-stop').onclick = () => changeOv(stopFn(name), 'Stopped watching ' + name, () => openArtist(name));
-  if ($('a-watch')) $('a-watch').onclick = () => changeOv(watchFn(name), 'Watching ' + name, () => openArtist(name));
-  $('a-save').onclick = () => changeOv((o) => { o.site = o.site || {}; o.site.instagram = { ...(o.site.instagram || {}) }; const v = $('a-ig').value.trim().replace(/^@/, ''); if (v) o.site.instagram[k] = v; else delete o.site.instagram[k]; }, name + ' saved', closeEditor);
-}
 function viewArtists() {
   const names = new Map();
-  const add = (n) => { if (!n) return; const k = n.toLowerCase(); if (!names.has(k)) names.set(k, n); };
-  (site.artists || []).forEach(add); allRaw().forEach((r) => (r.artists?.length ? r.artists : [r.artist]).forEach(add)); (ov.stopWatching || []).forEach(add);
-  const handles = handlesNow(), stopped = stoppedSet(), watched = watchedSet();
-  const releasesBy = (k) => allRaw().filter((r) => (r.artists?.length ? r.artists : [r.artist]).some((a) => String(a).toLowerCase() === k)).length;
-  const latest = (k) => orderedReleases().find((r) => r.cover && (r.artists?.length ? r.artists : [r.artist]).some((a) => String(a).toLowerCase() === k))?.cover;
-  const rows = [...names].sort((a, b) => a[1].localeCompare(b[1])).map(([k, name]) => `<div class="line artist-row">${latest(k) ? `<img src="${esc(coverSrc(latest(k)))}" alt="" loading="lazy">` : '<span class="noart"></span>'}<span>${esc(name)}</span><span class="dim">${releasesBy(k)} release${releasesBy(k) === 1 ? '' : 's'}</span>
-    <label class="at">@<input class="field" data-ig="${esc(k)}" placeholder="Instagram username" aria-label="${esc(name)} on Instagram" value="${esc(handles[k] || '')}" autocapitalize="off" spellcheck="false"></label>
-    ${stopped.has(k) ? `<button class="btn small" data-watch="${esc(name)}">Watch again</button>` : watched.has(k) ? `<button class="btn small" data-unwatch="${esc(name)}">Stop watching</button>` : `<button class="btn small" data-watch="${esc(name)}">Watch</button>`}</div>`).join('');
-  $('view').innerHTML = `<div class="pagehead"><h1>Artists</h1><span class="count">${names.size}</span><span class="grow"></span><button class="btn primary" id="saveartists" type="button">Save usernames</button></div>
-    <section class="section"><div class="rows">${rows || '<p class="blank">No artists yet.</p>'}</div></section>
-    <section class="section"><h2>Watch another artist</h2><div class="addrow"><input class="field" id="newartist" placeholder="Name, as on Spotify or Apple Music"><button class="btn" id="addartist" type="button">Add</button></div><p class="note" style="margin-top:8px">Watched artists’ new releases are added to the site automatically.</p></section>`;
-  $('addartist').onclick = () => { const n = $('newartist').value.trim(); if (n) changeOv((o) => { o.artists = [...new Set([...(o.artists || []), n])]; o.stopWatching = (o.stopWatching || []).filter((x) => x.toLowerCase() !== n.toLowerCase()); }, 'Artist added'); };
-  document.querySelectorAll('[data-unwatch]').forEach((b) => (b.onclick = () => changeOv(stopFn(b.dataset.unwatch), 'Stopped watching ' + b.dataset.unwatch)));
+  const add = (n) => { if (n && !names.has(sq(n))) names.set(sq(n), n); };
+  allRaw().forEach((r) => (r.artists?.length ? r.artists : [r.artist]).forEach(add)); (site.artists || []).forEach(add); (ov.stopWatching || []).forEach(add);
+  const handles = handlesNow(), stopped = new Set((ov.stopWatching || []).map(sq));
+  const watched = new Set([...(site.artists || []), ...(ov.artists || [])].map(sq).filter((k) => !stopped.has(k)));
+  const releasesBy = (k) => allRaw().filter((r) => (r.artists?.length ? r.artists : [r.artist]).some((a) => sq(a) === k)).length;
+  const latest = (k) => orderedReleases().find((r) => r.cover && (r.artists?.length ? r.artists : [r.artist]).some((a) => sq(a) === k))?.cover;
+  const sorted = [...names].sort((a, b) => a[1].localeCompare(b[1]));
+  const row = ([k, name]) => `<div class="line artist-row">${latest(k) ? `<img src="${esc(coverSrc(latest(k)))}" alt="" loading="lazy">` : '<span class="noart"></span>'}<span>${esc(name)}</span><span class="dim">${releasesBy(k)} release${releasesBy(k) === 1 ? '' : 's'}</span>
+    <label class="at">@<input class="field" data-ig="${esc(name.toLowerCase())}" placeholder="Instagram username" aria-label="${esc(name)} on Instagram" value="${esc(handles[name.toLowerCase()] || '')}" autocapitalize="off" spellcheck="false"></label>
+    ${watched.has(k) ? `<button class="btn small danger" data-unwatch="${esc(name)}">Remove</button>` : `<button class="btn small" data-watch="${esc(name)}">Watch</button>`}</div>`;
+  const watching = sorted.filter(([k]) => watched.has(k));
+  // removed artists with releases stay reachable for their usernames; removed ones without are gone
+  const others = sorted.filter(([k]) => !watched.has(k) && releasesBy(k));
+  $('view').innerHTML = `<div class="pagehead"><h1>Artists</h1><span class="count">${watching.length} watched</span><span class="grow"></span><button class="btn primary" id="saveartists" type="button">Save usernames</button></div>
+    <section class="section"><div class="rows">${watching.map(row).join('') || '<p class="blank">You are not watching any artists.</p>'}</div></section>
+    ${others.length ? `<section class="section"><h2>Not watched <span>${others.length}</span></h2><div class="rows">${others.map(row).join('')}</div></section>` : ''}
+    <section class="section"><h2>Add artist</h2><div class="addrow"><input class="field" id="newartist" placeholder="Artist name" aria-label="Artist name"><button class="btn" id="addartist" type="button">Add</button></div></section>`;
+  $('addartist').onclick = () => { const n = $('newartist').value.trim(); if (n) changeOv((o) => { o.artists = [...new Set([...(o.artists || []), n])]; o.stopWatching = (o.stopWatching || []).filter((x) => sq(x) !== sq(n)); }, 'Artist added'); };
+  document.querySelectorAll('[data-unwatch]').forEach((b) => (b.onclick = () => confirm(`Remove ${b.dataset.unwatch} from the watching list? Their releases stay on the site.`) && changeOv(stopFn(b.dataset.unwatch), 'Removed ' + b.dataset.unwatch)));
   document.querySelectorAll('[data-watch]').forEach((b) => (b.onclick = () => changeOv(watchFn(b.dataset.watch), 'Watching ' + b.dataset.watch)));
-  $('saveartists').onclick = () => changeOv((o) => { o.site = o.site || {}; o.site.instagram = {}; document.querySelectorAll('[data-ig]').forEach((i) => { const v = i.value.trim().replace(/^@/, ''); if (v !== ((site.instagram || {})[i.dataset.ig] || '')) o.site.instagram[i.dataset.ig] = v; }); }, 'Usernames saved');
+  $('saveartists').onclick = () => changeOv((o) => { o.site = o.site || {}; o.site.instagram = { ...(o.site.instagram || {}) }; document.querySelectorAll('[data-ig]').forEach((i) => { const v = i.value.trim().replace(/^@/, ''); if (v !== (handles[i.dataset.ig] || '')) o.site.instagram[i.dataset.ig] = v; }); }, 'Usernames saved');
 }
 function viewSettings() {
   const c = gh() || {};
@@ -661,7 +652,7 @@ function viewSettings() {
       <label for="g-branch">Branch</label><input class="field" id="g-branch" placeholder="main" value="${esc(c.branch || '')}">
       <label for="g-token">GitHub token</label><input class="field" id="g-token" type="password" placeholder="github_pat_…" value="${esc(c.token || '')}">
       <span></span><label class="switch"><input type="checkbox" id="g-cloud" ${pass ? 'checked' : 'disabled'}> Remember on all my devices</label></div>
-      <div class="foot"><span class="grow note">${ghMem && !localStorage.getItem('fwb-github') ? 'Unlocked with your password.' : ''}</span><button class="btn" id="gforget" type="button">Disconnect</button><button class="btn primary" id="gsave" type="button">Connect</button></div></div></section>
+      <div class="foot"><span class="grow"></span><button class="btn" id="gforget" type="button">Disconnect</button><button class="btn primary" id="gsave" type="button">Connect</button></div></div></section>
     ${config.length ? `<section class="section"><h2>Hidden in the site setup <span>${config.length}</span></h2><div class="rows">${config.map((r) => `<div class="line" style="grid-template-columns:minmax(0,1fr) auto"><span>${esc(r.title)} <span class="note">${esc(r.artist)}</span></span><button class="btn small" data-unhide-config="${esc(r.entry)}">Show again</button></div>`).join('')}</div></section>` : ''}</div>`;
   document.querySelectorAll('[data-unhide-config]').forEach((b) => (b.onclick = () => changeOv((o) => { o.unhide = [...new Set([...(o.unhide || []), b.dataset.unhideConfig])]; }, 'Release shown again')));
   $('gsave').onclick = async () => {
