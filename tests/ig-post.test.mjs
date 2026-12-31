@@ -263,3 +263,32 @@ test('an own carousel goes out once all its pictures are up, then they all come 
   assert.equal(t.state().posts['own:c'].status, 'posted');
   assert.deepEqual(await fs.readdir(path.join(t.root, 'site/ig-own')), []);
 });
+test('a picture post waits for the deploy and goes out in the same run', async () => {
+  const t = await setup({ releases: [] });
+  await plan(t);
+  let waits = 0;
+  await ownRun(t, { reachable: async () => waits >= 2, pause: async () => { waits++; } });
+  assert.equal(waits, 2);
+  assert.equal(t.count('publish'), 1);
+  assert.equal(t.count('deploy'), 2);   // one to put the picture up, one to take it down again
+});
+
+const RAW = (file) => 'https://raw.example/main/' + file;
+test('a picture is taken straight from GitHub, with no wait for the website', async () => {
+  const t = await setup({ releases: [] });
+  await plan(t);
+  const asked = [];
+  t.api.createContainer = async (url) => { asked.push([url, t.count('deploy')]); return 'c1'; };
+  await ownRun(t, { rawUrl: RAW, reachable: async (u) => u.startsWith('https://raw.example/') });
+  assert.deepEqual(asked, [[RAW('site/ig-own/abc.jpg'), 0]]);
+  assert.equal(t.state().posts['own:1'].status, 'posted');
+});
+test('when Instagram will not take the GitHub address, the website’s is used', async () => {
+  const t = await setup({ releases: [] });
+  await plan(t);
+  const asked = [];
+  t.api.createContainer = async (url) => { asked.push(url); if (url.startsWith('https://raw.')) throw new Error('media could not be fetched'); return 'c1'; };
+  await ownRun(t, { rawUrl: RAW });
+  assert.deepEqual(asked, [RAW('site/ig-own/abc.jpg'), PUBLIC]);
+  assert.equal(t.state().posts['own:1'].status, 'posted');
+});

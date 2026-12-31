@@ -50,7 +50,7 @@ async function load(root) {
   return { siteUrl, releases, autopost, handles };
 }
 
-export async function runJob({ root, now = Date.now(), api, save, reachable, liveKeys, password, deploy = async () => {}, publishFile = async () => {}, video = fetchVideo, dryRun = false }) {
+export async function runJob({ root, now = Date.now(), api, save, reachable, liveKeys, password, deploy = async () => {}, pause, rawUrl, publishFile = async () => {}, video = fetchVideo, dryRun = false }) {
   const { siteUrl, releases, autopost, handles } = await load(root);
   const planner = await loadPlanner(root, password);
 
@@ -73,30 +73,57 @@ export async function runJob({ root, now = Date.now(), api, save, reachable, liv
 
   // the owner's picture is put on the site shortly before it is needed, never sooner
   const needed = new Set();
-  let asked = false;
+  let asked = false, deploying = false;
   const askDeploy = async () => {
     if (asked) return;
     asked = true;
-    try { await deploy(); } catch (e) { console.log('Could not start a site deploy; trying again next run: ' + e.message); }
+    try { await deploy(); deploying = true; } catch (e) { console.log('Could not start a site deploy; trying again next run: ' + e.message); }
   };
-  // returns the public address once it can be downloaded, otherwise ''
-  const putUp = async (image) => {
-    const file = 'site/' + ownFile(image), full = path.join(root, file), url = new URL(ownFile(image), siteUrl).href;
-    needed.add(path.basename(file));
+  // Returns public addresses once all can be downloaded, otherwise []. GitHub serves a saved file at once (direct);
+  // the website needs a deploy, which with wait is stayed for.
+  const putUp = async (images, wait, direct = true) => {
+    const urls = [], raw = [];
+    const online = async (list) => { for (const url of list) if (!(await reachable(url))) return false; return true; };
     try {
-      let there = true;
-      try { await fs.access(full); } catch { there = false; }
-      if (!there) {
+      for (const image of images) {   // every picture first, so one deploy carries them all
+        const file = 'site/' + ownFile(image), full = path.join(root, file);
+        needed.add(path.basename(file));
+        urls.push(new URL(ownFile(image), siteUrl).href);
+        if (rawUrl) raw.push(rawUrl(file));
+        let there = true;
+        try { await fs.access(full); } catch { there = false; }
+        if (there) continue;
         const bytes = await unlockBytes(await readJson(path.join(root, image)), password);
-        if (dryRun) return '';
+        if (dryRun) continue;
         await fs.mkdir(path.dirname(full), { recursive: true });
         await fs.writeFile(full, bytes);
         await publishFile(file);
       }
-      if (await reachable(url)) return url;
-      if (!dryRun) await askDeploy();
+      if (direct && rawUrl && !dryRun && await online(raw)) return raw;
+      if (await online(urls)) return urls;
+      if (dryRun) return [];
+      await askDeploy();
+      for (let i = 0; wait && pause && deploying && i < 20; i++) {
+        await pause(15000);
+        if (await online(urls)) return urls;
+      }
     } catch (e) { console.log('Could not prepare a picture: ' + e.message); }
-    return '';
+    return [];
+  };
+
+  // if Instagram will not take GitHub's address, the same pictures are offered from the website
+  const fromPictures = async (images, urls, make) => {
+    try {
+      const container = await make(urls);
+      await api.waitReady(container);
+      return container;
+    } catch (e) {
+      if (!rawUrl || !urls[0].startsWith(rawUrl(''))) throw e;
+      console.log('Instagram would not take the picture from GitHub; trying the website.');
+      const other = await putUp(images, true, false);
+      if (!other.length) throw e;
+      return make(other);
+    }
   };
 
   // one post: container, marker saved, a last look at what the owner wants now, publish
@@ -150,12 +177,15 @@ export async function runJob({ root, now = Date.now(), api, save, reachable, liv
     if (!release.cover && !mine.image) continue;
     live ||= await liveKeys(siteUrl);
     if (!live.has(key)) continue;   // not deployed to the public site yet
-    let image = mine.image ? await putUp(mine.image) : new URL(framePath(release.cover), siteUrl).href;
+    let image = mine.image ? (await putUp([mine.image], true))[0] || '' : new URL(framePath(release.cover), siteUrl).href;
     if (!mine.image && !(await reachable(image))) image = '';
     if (!image) { await unavailable(key, entry); continue; }
     if (dryRun) { result.posted.push(key); continue; }
     await publishOne({
       key, image, entry, request: autopost.releases[key] || {}, sig: signature(release),
+      make: () => (mine.image
+        ? fromPictures([mine.image], [image], ([url]) => api.createContainer(url, mine.caption || buildCaption(autopost.caption, release, handles)))
+        : api.createContainer(image, mine.caption || buildCaption(autopost.caption, release, handles))),
       caption: mine.caption || buildCaption(autopost.caption, release, handles),
       secrets: [release.title, release.artist, mine.caption],
       stillWanted: async () => {
@@ -173,18 +203,19 @@ export async function runJob({ root, now = Date.now(), api, save, reachable, liv
     if (d.action === 'hold') result.held.push(key);
     const soon = !post.video && d.action === 'wait' && d.due - now <= EARLY;
     if (d.action !== 'post' && !soon) continue;
-    const pictures = post.video ? [] : post.images || [post.image], urls = [];
-    for (const picture of pictures) urls.push(await putUp(picture));
+    const pictures = post.video ? [] : post.images || [post.image];
+    const urls = pictures.length ? await putUp(pictures, !soon) : [];
     if (soon) continue;
     const image = urls[0] || '', tagsOf = (i) => post.tags?.[pictures[i]];
-    if (urls.some((u) => !u)) { await unavailable(key, entry); continue; }
+    if (urls.length < pictures.length) { await unavailable(key, entry); continue; }
     if (dryRun) { result.posted.push(key); continue; }
     await publishOne({
       key, image, entry, request: post, caption: post.caption || '', secrets: [post.caption, post.video, ...(post.collaborators || []), ...Object.values(post.tags || {}).flat().map((t) => t.username)],
       make: async () => {
         if (post.video) return api.createVideo(await video(post.video), post.caption || '', post.collaborators);
-        if (urls.length > 1) return api.createCarousel(urls.map((url, i) => ({ url, tags: tagsOf(i) })), post.caption || '', post.collaborators);
-        return api.createContainer(image, post.caption || '', post.collaborators, tagsOf(0));
+        return fromPictures(pictures, urls, (list) => (list.length > 1
+          ? api.createCarousel(list.map((url, i) => ({ url, tags: tagsOf(i) })), post.caption || '', post.collaborators)
+          : api.createContainer(list[0], post.caption || '', post.collaborators, tagsOf(0))));
       },
       stillWanted: async () => {
         const again = (await loadPlanner(root, password)).posts[key];
@@ -205,6 +236,7 @@ export async function runJob({ root, now = Date.now(), api, save, reachable, liv
       await publishFile('site/ig-own/' + name);
       removed = true;
     }
+    asked = false;   // an earlier deploy may have been for putting this very picture up
     if (removed) await askDeploy();
   }
   return result;
@@ -267,7 +299,7 @@ async function main() {
 
   const publishFile = async (file) => push(file, 'Instagram: picture');
   const deploy = async () => { execFileSync('gh', ['workflow', 'run', 'update.yml', '--ref', 'main'], { cwd: root, stdio: 'inherit' }); };
-  const result = await runJob({ root, api, save, reachable, liveKeys, publishFile, deploy, password: process.env.ADMIN_PASSWORD, dryRun });
+  const result = await runJob({ root, api, save, reachable, liveKeys, publishFile, deploy, pause: (ms) => new Promise((r) => setTimeout(r, ms)), rawUrl: process.env.GITHUB_REPOSITORY && ((file) => `https://raw.githubusercontent.com/${process.env.GITHUB_REPOSITORY}/main/${file}`), password: process.env.ADMIN_PASSWORD, dryRun });
   console.log(`${dryRun ? 'Would post' : 'Posted'}: ${result.posted.join(', ') || 'nothing'}`);
   if (result.held.length) console.log(`Waiting for you on the admin page: ${result.held.join(', ')}`);
   if (result.failed.length) { console.log(`Failed: ${result.failed.join(', ')}`); process.exitCode = 1; }
