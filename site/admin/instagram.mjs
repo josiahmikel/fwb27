@@ -1,7 +1,7 @@
 // The admin page's Instagram tab, and the GitHub reading/writing it needs.
 import { queueRows, allPosts } from './ig-rows.mjs';
 import { cropPlan, SHAPES } from './ig-crop.mjs';
-import { driveId, driveLink, drivePlayer, driveStill } from './ig-video.mjs';
+import { driveId, driveLink, drivePlayer, driveStill, instagramPlayer } from './ig-video.mjs';
 import { monthGrid, shiftMonth, entries, moveEntry } from './ig-calendar.mjs';
 import { DEFAULTS, laDate, isPast, buildCaption, artistNames } from './ig-rules.mjs';
 
@@ -152,6 +152,7 @@ const STYLE = `<style>
   .ig .shot img, .ig .shot video, .ig .shot .nopic { display: block; width: 100%; height: auto; border-radius: 0; }
   .ig .shot video { max-height: 520px; background: #000; }
   .ig .shot iframe { display: block; width: 100%; aspect-ratio: 9 / 16; max-height: 520px; border: 0; }
+  .ig .shot iframe.embed { aspect-ratio: auto; height: 560px; max-height: none; background: #fff; }
   .ig .shot .nopic, .ig .shot img:not([src]) { aspect-ratio: 1; }
   .ig .f { display: grid; gap: 4px; font-size: 12px; color: var(--ink2); min-width: 0; }
   .ig .f .field { flex: none; width: 100%; }
@@ -182,6 +183,7 @@ const pictures = new Map();   // own pictures already unlocked, path -> object U
 const WEEK = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const STATUS = { scheduled: 'Scheduled', posted: 'Posted', skipped: 'Skipped', attention: 'Needs attention', posting: 'Posting now…', off: 'Not queued' };
 const player = (id) => `<iframe src="${drivePlayer(id)}" title="Video preview" allow="autoplay; fullscreen"></iframe>`;
+const embed = (url) => `<iframe class="embed" src="${esc(instagramPlayer(url))}" title="Instagram post" allow="autoplay; fullscreen"></iframe>`;
 const KIND = { auto: 'Auto', yours: 'Yours', live: 'Posted' };
 const longDate = (d) => new Date(d + 'T12:00:00Z').toLocaleDateString('en-US', { timeZone: 'UTC', weekday: 'short', month: 'short', day: 'numeric' });
 const randomId = () => Array.from(crypto.getRandomValues(new Uint8Array(8)), (b) => b.toString(16).padStart(2, '0')).join('');
@@ -294,10 +296,12 @@ export async function panel(ctx) {
       side.hidden = false; document.body.classList.add('inspecting');
       side.innerHTML = `<div class="sh"><b>${esc(e.title)}</b><i class="mark live">Posted</i><span class="grow"></span><button class="x" type="button" data-ig-act="close" aria-label="Close">×</button></div>
         <p class="note">${esc(longDate(e.date))}, ${esc(e.time)}</p>
-        <div class="post"><div class="who"><img class="dot" src="ig-avatar.jpg" alt=""><b>${esc(ctx.account)}</b></div><div class="shot">${e.play ? `<video src="${esc(e.play)}" poster="${esc(source(e))}" controls playsinline preload="none"></video>` : thumb(e)}</div></div>
+        <div class="post"><div class="who"><img class="dot" src="ig-avatar.jpg" alt=""><b>${esc(ctx.account)}</b></div><div class="shot">${e.play ? `<video src="${esc(e.play)}" poster="${esc(source(e))}" controls playsinline preload="none"></video>` : e.reel && instagramPlayer(e.url) ? embed(e.url) : thumb(e)}</div></div>
         <p class="said">${esc(e.caption)}</p>
         <div class="acts"><a class="btn small" href="${esc(e.url)}" target="_blank" rel="noopener noreferrer">Open on Instagram</a></div>`;
       q('[data-ig-act="close"]', side).onclick = close;
+      const video = q('.shot video', side);   // a link that has expired or will not play: use Instagram's player
+      if (video && instagramPlayer(e.url)) video.onerror = () => { video.parentElement.innerHTML = embed(e.url); };
       return;
     }
     const own = e.source === 'own';

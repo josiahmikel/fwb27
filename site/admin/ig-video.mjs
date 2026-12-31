@@ -24,3 +24,9 @@ export async function fetchVideo(id, { fetch = globalThis.fetch } = {}) {
   if (bytes.length > MOST) throw tooBig();
   return bytes;
 }
+
+// Instagram holds back the file of a post with licensed music; its own embed still plays it
+export function instagramPlayer(link) {
+  const m = String(link).match(/^https:\/\/www\.instagram\.com\/(p|reel|tv)\/([\w-]+)\/?$/);
+  return m ? `https://www.instagram.com/${m[1]}/${m[2]}/embed/` : '';
+}

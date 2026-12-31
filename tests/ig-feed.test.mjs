@@ -15,10 +15,12 @@ test('recent posts come back in one shape, videos with their still', async () =>
   const fetch = async (url) => new Response(JSON.stringify(url.includes('assigned') ? { data: [{ id: '9', username: 'x' }] } : url.includes('collaborative') ? { data: [] } : { data: [
     { id: '1', caption: 'Hi', media_type: 'IMAGE', media_url: 'https://cdn/1.jpg', permalink: 'https://ig/p/1', timestamp: '2027-01-07T20:00:00+0000' },
     { id: '2', media_type: 'VIDEO', media_url: 'https://cdn/2.mp4', thumbnail_url: 'https://cdn/2.jpg', permalink: 'https://ig/p/2', timestamp: '2027-01-06T20:00:00+0000' },
+    { id: '3', media_type: 'VIDEO', thumbnail_url: 'https://cdn/3.jpg', permalink: 'https://ig/p/3', timestamp: '2027-01-05T20:00:00+0000' },   // music: no file
   ] }));
   assert.deepEqual(await makeApi({ token: 't', fetch }).recent(), [
     { id: '1', caption: 'Hi', image: 'https://cdn/1.jpg', url: 'https://ig/p/1', at: '2027-01-07T20:00:00.000Z' },
-    { id: '2', caption: '', image: 'https://cdn/2.jpg', url: 'https://ig/p/2', at: '2027-01-06T20:00:00.000Z', video: 'https://cdn/2.mp4' },
+    { id: '2', caption: '', image: 'https://cdn/2.jpg', url: 'https://ig/p/2', at: '2027-01-06T20:00:00.000Z', reel: true, video: 'https://cdn/2.mp4' },
+    { id: '3', caption: '', image: 'https://cdn/3.jpg', url: 'https://ig/p/3', at: '2027-01-05T20:00:00.000Z', reel: true },
   ]);
 });
 

@@ -50,7 +50,7 @@ export function entries({ releaseRows, planner, state, now, removed = {}, feed =
     const at = Date.parse(p.at);
     planned.push({
       id: 'ig:' + p.id, key: null, source: 'instagram', kind: 'live', status: 'posted', reason: '', date: laDate(at), time: laTime(at),
-      title: p.caption.split('\n')[0] || 'Instagram post', artist: '', caption: p.caption, cover: p.image, play: p.video, url: p.url, draggable: false,
+      title: p.caption.split('\n')[0] || 'Instagram post', artist: '', caption: p.caption, cover: p.image, reel: p.reel, play: p.video, url: p.url, draggable: false,
     });
   }
   return planned.sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time));

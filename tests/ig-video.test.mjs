@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { driveId, driveDownload, fetchVideo } from '../site/admin/ig-video.mjs';
+import { instagramPlayer, driveId, driveDownload, fetchVideo } from '../site/admin/ig-video.mjs';
 import { decideOwn, laToUtc } from '../site/admin/ig-rules.mjs';
 import { makeApi } from '../scripts/instagram/api.mjs';
 
@@ -41,4 +41,10 @@ test('a video is sent to Instagram as a Reel, and the key only to Instagram', as
   uri = 'https://evil.example/u';
   await assert.rejects(api.createVideo(new Uint8Array([1]), 'x'));
   assert.ok(!calls.some((c) => c.url.includes('evil')));
+});
+
+test('a post on Instagram can be played in Instagram’s own player', () => {
+  assert.equal(instagramPlayer('https://www.instagram.com/reel/Ab_1-x/'), 'https://www.instagram.com/reel/Ab_1-x/embed/');
+  assert.equal(instagramPlayer('https://www.instagram.com/p/Ab1'), 'https://www.instagram.com/p/Ab1/embed/');
+  for (const url of ['', 'https://evil.example/p/x/', 'https://www.instagram.com/someone/', 'javascript:alert(1)']) assert.equal(instagramPlayer(url), '');
 });
