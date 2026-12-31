@@ -12,7 +12,7 @@ const NOW = Date.parse('2027-01-08T20:00:00Z'), HOUR = 36e5, FILE = 'data/ig-fee
 const POST = { id: '1', caption: 'Secret words', image: 'https://cdn.example/1.jpg', url: 'https://instagram.com/p/a/', at: '2027-01-07T20:00:00.000Z' };
 
 test('recent posts come back in one shape, videos with their still', async () => {
-  const fetch = async (url) => new Response(JSON.stringify(url.includes('assigned') ? { data: [{ id: '9', username: 'x' }] } : { data: [
+  const fetch = async (url) => new Response(JSON.stringify(url.includes('assigned') ? { data: [{ id: '9', username: 'x' }] } : url.includes('collaborative') ? { data: [] } : { data: [
     { id: '1', caption: 'Hi', media_type: 'IMAGE', media_url: 'https://cdn/1.jpg', permalink: 'https://ig/p/1', timestamp: '2027-01-07T20:00:00+0000' },
     { id: '2', media_type: 'VIDEO', media_url: 'https://cdn/2.mp4', thumbnail_url: 'https://cdn/2.jpg', permalink: 'https://ig/p/2', timestamp: '2027-01-06T20:00:00+0000' },
   ] }));
@@ -62,12 +62,13 @@ test('older pages are read too, and an album that opens on a video shows its sti
   const fetch = async (url) => {
     asked.push(url);
     const body = url.includes('assigned') ? { data: [{ id: '9', username: 'x' }] }
+      : url.includes('collaborative') ? { data: [] }
       : url === next ? { data: [item('2')] }
       : { data: [item('1', { media_type: 'CAROUSEL_ALBUM', media_url: 'https://cdn/1.mp4', children: { data: [{ media_type: 'VIDEO', media_url: 'https://cdn/1.mp4', thumbnail_url: 'https://cdn/still.jpg' }] } })], paging: { next } };
     return new Response(JSON.stringify(body));
   };
   assert.deepEqual((await makeApi({ token: 't', fetch }).recent()).map((p) => p.image), ['https://cdn/still.jpg', 'https://cdn/2.jpg']);
-  assert.equal(asked.length, 3);
+  assert.equal(asked.length, 4);
 });
 
 test('the key is never sent to another host', async () => {
@@ -75,4 +76,18 @@ test('the key is never sent to another host', async () => {
   const fetch = async (url) => { asked.push(url); return new Response(JSON.stringify(url.includes('assigned') ? { data: [{ id: '9' }] } : { data: [], paging: { next: 'https://evil.example/more' } })); };
   await makeApi({ token: 't', fetch }).recent();
   assert.ok(!asked.some((u) => u.includes('evil')));
+});
+
+test('accepted collab posts are listed with your own, and their absence stops nothing', async () => {
+  const item = (id, day) => ({ id, media_type: 'IMAGE', media_url: `https://cdn/${id}.jpg`, permalink: 'p', timestamp: `2027-01-0${day}T20:00:00+0000` });
+  let refused = false;
+  const fetch = async (url) => {
+    if (url.includes('collaborative_media') && refused) return new Response(JSON.stringify({ error: { message: 'no' } }), { status: 400 });
+    return new Response(JSON.stringify(url.includes('assigned') ? { data: [{ id: '9' }] }
+      : url.includes('collaborative_media') ? { data: [item('collab', 6)] } : { data: [item('mine', 7), item('older', 5)] }));
+  };
+  const api = makeApi({ token: 't', fetch });
+  assert.deepEqual((await api.recent()).map((p) => p.id), ['mine', 'collab', 'older']);
+  refused = true;
+  assert.deepEqual((await api.recent()).map((p) => p.id), ['mine', 'older']);
 });
