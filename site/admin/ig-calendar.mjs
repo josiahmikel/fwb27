@@ -31,9 +31,10 @@ export function entries({ releaseRows, planner, state, now }) {
   for (const [id, post] of Object.entries(planner.posts || {})) {
     const entry = state.posts?.[id];
     const d = decideOwn({ post, entry, now });
-    const status = entry?.status === 'posted' || d.done ? 'posted' : d.action === 'hold' ? 'attention' : post.skip ? 'skipped' : entry?.status === 'posting' ? 'posting' : 'scheduled';
+    const publishing = entry?.status === 'posting' && now - Date.parse(entry.at) < 15 * 60e3;
+    const status = entry?.status === 'posted' || d.done ? 'posted' : publishing ? 'posting' : d.action === 'hold' ? 'attention' : post.skip ? 'skipped' : 'scheduled';
     list.push({
-      id, key: id, source: 'own', kind: 'yours', status, reason: d.reason || entry?.error || '', date: post.date, time: post.time,
+      id, key: id, source: 'own', kind: 'yours', status, reason: publishing ? '' : d.reason || entry?.error || '', date: post.date, time: post.time,
       title: (post.caption || '').split('\n')[0] || 'Untitled post', artist: '', caption: post.caption, image: post.image, live: true,
       draggable: !['posted', 'posting'].includes(status),
     });
@@ -45,5 +46,5 @@ export function entries({ releaseRows, planner, state, now }) {
 export function moveEntry(entry, date, now) {
   if (!entry.draggable) return null;
   const own = entry.source === 'own', time = entry.time || '10:00';
-  return { target: own ? 'planner' : 'autopost', key: entry.key, patch: { date, ...(own ? {} : { time }), now: null, skip: null }, past: laToUtc(date, time) < now };
+  return { target: own ? 'planner' : 'autopost', key: entry.key, patch: { date, ...(own ? {} : { time }), now: null, skip: null, resolve: null }, past: laToUtc(date, time) < now };
 }

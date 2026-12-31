@@ -144,6 +144,7 @@ const STYLE = `<style>
 
 /* ---------- the planner screen ---------- */
 let month = '', selected = '', settingsOpen = false, newDate = '';
+let draft = { id: '', fields: {}, chosen: null };   // typed but not saved; survives a redraw
 const pictures = new Map();   // own pictures already unlocked, path -> object URL
 const WEEK = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const STATUS = { scheduled: 'Scheduled', posted: 'Posted', skipped: 'Skipped', attention: 'Needs attention', posting: 'Posting now…', off: 'Not queued' };
@@ -221,7 +222,8 @@ export async function panel(ctx) {
   const again = (more = {}) => panel({ ...ctx, ...more, autopost: ctx.current() });
   // every change goes through here, so a failure is always shown and the screen always matches what was saved
   const run = async (work, done) => {
-    try { await work(); toast(done); } catch (e) { toast(e.message, true); }
+    try { await work(); } catch (e) { toast(e.message, true); return; }   // leave the screen, and what was typed, as it is
+    toast(done);
     await again();
   };
   const patch = (target, changes) => { for (const [k, v] of Object.entries(changes)) if (v === null) delete target[k]; else target[k] = v; return target; };
@@ -239,7 +241,7 @@ export async function panel(ctx) {
   });
 
   const side = q('.side');
-  const close = () => { selected = ''; side.hidden = true; all('.chip-post').forEach((c) => c.setAttribute('aria-pressed', 'false')); };
+  const close = () => { draft = { id: '', fields: {}, chosen: null }; selected = ''; side.hidden = true; all('.chip-post').forEach((c) => c.setAttribute('aria-pressed', 'false')); };
   const open = () => {
     const isNew = selected === 'new';
     const e = isNew ? { id: 'new', source: 'own', kind: 'yours', status: 'scheduled', date: newDate || today, time: settings.defaultTime, caption: '', title: 'New post', draggable: true } : list.find((x) => x.id === selected);
@@ -253,7 +255,7 @@ export async function panel(ctx) {
     const mineDis = lockedEdit || locked ? 'disabled' : '';
     const standard = () => buildCaption(q('#ig-caption').value.trim() || DEFAULTS.caption, release, { ...ctx.handles, ...typed() });
     const typed = () => Object.fromEntries([...side.querySelectorAll('[data-handle]')].map((i) => [i.dataset.handle, i.value.trim().replace(/^@/, '')]));
-    let chosen = null;   // a newly picked picture, not saved yet
+    if (draft.id !== e.id) draft = { id: e.id, fields: {}, chosen: null };
     const unsure = /Check Instagram/.test(e.reason);
     const btn = (act, label, extra = '', d = dis) => `<button class="btn small ${extra}" type="button" data-ig-act="${act}" ${d}>${label}</button>`;
     side.hidden = false;
@@ -273,7 +275,7 @@ export async function panel(ctx) {
     const file = q('#ig-file');
     if (file) file.onchange = async () => {
       if (!file.files[0]) return;
-      try { chosen = await squarePicture(file.files[0]); const shot = q('#ig-shot'); shot.removeAttribute('data-pic'); shot.src = chosen.url; }
+      try { draft.chosen = await squarePicture(file.files[0]); const shot = q('#ig-shot'); shot.removeAttribute('data-pic'); shot.src = draft.chosen.url; }
       catch { toast('That file is not a picture this browser can read.', true); }
     };
 
@@ -282,6 +284,7 @@ export async function panel(ctx) {
       const date = q('#ig-date').value, time = q('#ig-at').value, caption = q('#ig-text').value.trim();
       if (!date || !time) throw new Error('Set both a date and a time.');
       const moved = date !== e.date || time !== e.time;
+      const chosen = draft.chosen;
       if (own) {
         if (!chosen && !e.image) throw new Error('Choose a picture first.');
         const id = isNew ? 'own:' + randomId() : e.key;
@@ -305,27 +308,40 @@ export async function panel(ctx) {
       if (moved) await setRelease(e.key, { date, time, now: null, skip: null });
       return e.key;
     };
+    const saved = () => { draft = { id: '', fields: {}, chosen: null }; };
     const pastOk = () => { const d = q('#ig-date').value, t = q('#ig-at').value; return !(d && t && e.live !== false && (d !== e.date || t !== e.time || isNew) && isPast(d, t, Date.now())) || confirm('That time has already passed. Within the last 7 days it posts in a few minutes; older than that it waits for Post now. Continue?'); };
     const actions = {
       close: () => close(),
-      save: () => pastOk() && run(async () => { selected = await saveAll(); }, 'Saved.'),
+      save: () => pastOk() && run(async () => { selected = await saveAll(); saved(); }, 'Saved.'),
       now: () => confirm('Post this to Instagram now? It will be public.') && run(async () => {
         const id = await saveAll(), at = new Date().toISOString();
-        if (own) await setPlanner((p) => { patch(p.posts[id], { now: at, skip: null }); }); else await setRelease(id, { now: at, skip: null });
+        saved(); selected = id;
+        if (own) await setPlanner((p) => { patch(p.posts[id], { now: at, skip: null, resolve: null }); }); else await setRelease(id, { now: at, skip: null, resolve: null });
       }, own ? 'It will post in about 15 to 30 minutes.' : 'It will post in a few minutes.'),
       skip: () => run(async () => {
         const skip = e.status === 'skipped' ? null : true;
-        if (own) await setPlanner((p) => { patch(p.posts[e.key], { skip, now: null }); }); else await setRelease(e.key, { skip, now: null });
+        if (own) await setPlanner((p) => { patch(p.posts[e.key], { skip, now: null, resolve: null }); }); else await setRelease(e.key, { skip, now: null, resolve: null });
       }, e.status === 'skipped' ? 'Back on the calendar.' : 'Skipped.'),
       posted: () => resolve('posted', 'Marked as posted.'),
-      again: () => confirm('Post this to Instagram again? It will be public.') && resolve('retry', 'It will try again shortly.'),
-      original: () => run(() => setPlanner((p) => { delete p.replaced[e.key]; }), 'Back to the release’s own cover and caption.'),
+      again: () => confirm('Post this to Instagram again? It will be public.') && run(async () => {
+        await saveAll(); saved();   // what is on screen is what goes out
+        await mark('retry');
+      }, 'It will try again shortly.'),
+      original: () => run(async () => { await setPlanner((p) => { delete p.replaced[e.key]; }); delete draft.fields['ig-text']; draft.chosen = null; }, 'Back to the release’s own cover and caption.'),
       delete: () => confirm('Delete this post from the calendar?') && run(async () => { await setPlanner((p) => { delete p.posts[e.key]; }); selected = ''; }, 'Deleted.'),
     };
-    const resolve = (action, message) => run(async () => {
+    const resolve = (action, message) => run(() => mark(action), message);
+    const mark = async (action) => {
       const value = { action, at: new Date().toISOString() };
       if (own) await setPlanner((p) => { patch(p.posts[e.key], { resolve: value, skip: null }); }); else await setRelease(e.key, { resolve: value, skip: null });
-    }, message);
+    };
+    // put back anything typed before a redraw, and remember what is typed from here on
+    side.querySelectorAll('input:not([type=file]), textarea').forEach((i) => {
+      const name = i.id || i.dataset.handle;
+      if (name in draft.fields) i.value = draft.fields[name];
+      i.addEventListener('input', () => { draft.fields[name] = i.value; });
+    });
+    if (draft.chosen) { const shot = q('#ig-shot'); if (shot) { shot.removeAttribute('data-pic'); shot.src = draft.chosen.url; } }
     side.querySelectorAll('[data-ig-act]').forEach((b) => (b.onclick = () => actions[b.dataset.igAct]()));
     // the release caption follows the username boxes until you write your own
     if (release && !e.caption) {

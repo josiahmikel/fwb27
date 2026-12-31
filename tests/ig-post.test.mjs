@@ -170,7 +170,7 @@ test('a picture that is not public yet is put up and the site deployed, then pos
   assert.equal(t.count('deploy'), 1);
   assert.deepEqual([...await fs.readFile(path.join(t.root, 'site/ig-own/abc.jpg'))], [1, 2, 3]);
   await ownRun(t, { reachable: async () => false });
-  assert.equal(t.count('deploy'), 1);
+  assert.equal(t.count('deploy'), 2);   // still not public, so the deploy is tried again
   await ownRun(t);
   assert.equal(t.count('publish'), 1);
 });
@@ -202,4 +202,30 @@ test('a replaced release posts your picture and caption', async () => {
   await plan(t, { posts: {}, replaced: { 'upc:123': { caption: 'Mine', image: 'data/planner/abc.json' } } });
   await ownRun(t);
   assert.deepEqual(t.calls.find((c) => c[0] === 'container').slice(1), [PUBLIC, 'Mine']);
+});
+
+test('a skip pressed after "Post again" wins', async () => {
+  const t = await setup({ releases: [], state: { seededAt: 'x', posts: { 'own:1': { status: 'check', at: '2027-01-08T00:00:00Z' } } } });
+  await plan(t, { posts: { 'own:1': { ...OWN, skip: true, resolve: { action: 'retry', at: 'r1' } } } });
+  await ownRun(t);
+  assert.equal(t.count('publish'), 0);
+});
+test('a skip pressed after "Post again" wins for a release too', async () => {
+  const t = await setup({ autopost: { enabled: true, releases: { 'upc:123': { skip: true, resolve: { action: 'retry', at: 'r1' } } } }, state: { seededAt: '2027-01-01T00:00:00Z', posts: { 'upc:123': { status: 'check', at: '2027-01-08T00:00:00Z' } } } });
+  await t.go();
+  assert.equal(t.count('publish'), 0);
+});
+test('a picture put up early is taken down when the plan changes', async () => {
+  const t = await setup({ releases: [] });
+  await plan(t);
+  await ownRun(t, { reachable: async () => false });
+  await plan(t, { posts: {} });
+  await ownRun(t);
+  await assert.rejects(fs.access(path.join(t.root, 'site/ig-own/abc.jpg')));
+});
+test('a failed deploy does not stop the other posts', async () => {
+  const t = await setup();
+  await plan(t);
+  await ownRun(t, { deploy: async () => { throw new Error('502'); }, reachable: async (u) => !u.includes('ig-own') });
+  assert.equal(t.count('publish'), 1);
 });

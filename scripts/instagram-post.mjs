@@ -69,15 +69,31 @@ export async function runJob({ root, now = Date.now(), api, save, reachable, liv
   if (!dryRun && JSON.stringify(state) !== before) await save(state, 'Instagram: update queue');
 
   // the owner's picture is put on the site shortly before it is needed, never sooner
+  const needed = new Set();
+  let asked = false;
+  const askDeploy = async () => {
+    if (asked) return;
+    asked = true;
+    try { await deploy(); } catch (e) { console.log('Could not start a site deploy; trying again next run: ' + e.message); }
+  };
+  // returns the public address once it can be downloaded, otherwise ''
   const putUp = async (image) => {
-    const file = 'site/' + ownFile(image), full = path.join(root, file);
-    try { await fs.access(full); return; } catch {}
-    const bytes = await unlockBytes(await readJson(path.join(root, image)), password);
-    if (dryRun) return;
-    await fs.mkdir(path.dirname(full), { recursive: true });
-    await fs.writeFile(full, bytes);
-    await publishFile(file);
-    await deploy();
+    const file = 'site/' + ownFile(image), full = path.join(root, file), url = new URL(ownFile(image), siteUrl).href;
+    needed.add(path.basename(file));
+    try {
+      let there = true;
+      try { await fs.access(full); } catch { there = false; }
+      if (!there) {
+        const bytes = await unlockBytes(await readJson(path.join(root, image)), password);
+        if (dryRun) return '';
+        await fs.mkdir(path.dirname(full), { recursive: true });
+        await fs.writeFile(full, bytes);
+        await publishFile(file);
+      }
+      if (await reachable(url)) return url;
+      if (!dryRun) await askDeploy();
+    } catch (e) { console.log('Could not prepare a picture: ' + e.message); }
+    return '';
   };
 
   // one post: container, marker saved, a last look at what the owner wants now, publish
@@ -131,9 +147,9 @@ export async function runJob({ root, now = Date.now(), api, save, reachable, liv
     if (!release.cover && !mine.image) continue;
     live ||= await liveKeys(siteUrl);
     if (!live.has(key)) continue;   // not deployed to the public site yet
-    if (mine.image) await putUp(mine.image);
-    const image = new URL(mine.image ? ownFile(mine.image) : framePath(release.cover), siteUrl).href;
-    if (!(await reachable(image))) { await unavailable(key, entry); continue; }
+    let image = mine.image ? await putUp(mine.image) : new URL(framePath(release.cover), siteUrl).href;
+    if (!mine.image && !(await reachable(image))) image = '';
+    if (!image) { await unavailable(key, entry); continue; }
     if (dryRun) { result.posted.push(key); continue; }
     await publishOne({
       key, image, entry, request: autopost.releases[key] || {}, sig: signature(release),
@@ -154,10 +170,9 @@ export async function runJob({ root, now = Date.now(), api, save, reachable, liv
     if (d.action === 'hold') result.held.push(key);
     const soon = d.action === 'wait' && d.due - now <= EARLY;
     if (d.action !== 'post' && !soon) continue;
-    await putUp(post.image);
+    const image = await putUp(post.image);
     if (soon) continue;
-    const image = new URL(ownFile(post.image), siteUrl).href;
-    if (!(await reachable(image))) { await unavailable(key, entry); continue; }
+    if (!image) { await unavailable(key, entry); continue; }
     if (dryRun) { result.posted.push(key); continue; }
     await publishOne({
       key, image, entry, request: post, caption: post.caption || '', secrets: [post.caption],
@@ -168,16 +183,19 @@ export async function runJob({ root, now = Date.now(), api, save, reachable, liv
     });
   }
 
-  // take down own pictures that have gone out
-  if (!dryRun) {
-    const used = [...Object.entries(planner.posts), ...Object.entries(planner.replaced)];
-    for (const [key, item] of used) {
-      if (!item.image || state.posts[key]?.status !== 'posted') continue;
-      const file = 'site/' + ownFile(item.image);
-      try { await fs.access(path.join(root, file)); } catch { continue; }
-      await fs.rm(path.join(root, file));
-      await publishFile(file);
+  // take down own pictures that have gone out, or are no longer about to
+  if (!dryRun && !planner.locked) {
+    for (const [key, item] of [...Object.entries(planner.posts), ...Object.entries(planner.replaced)]) {
+      if (item.image && state.posts[key]?.status === 'posted') needed.delete(path.basename(ownFile(item.image)));
     }
+    let removed = false;
+    for (const name of await fs.readdir(path.join(root, 'site/ig-own')).catch(() => [])) {
+      if (needed.has(name)) continue;
+      await fs.rm(path.join(root, 'site/ig-own', name));
+      await publishFile('site/ig-own/' + name);
+      removed = true;
+    }
+    if (removed) await askDeploy();
   }
   return result;
 }

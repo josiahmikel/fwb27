@@ -39,7 +39,11 @@ test('posted, skipped and held entries say so', () => {
 });
 test('a day move goes to the right store, and posted entries do not move', () => {
   const [mine, auto] = make({ releaseRows: [row()], planner: { posts: { 'own:a': { date: '2027-01-12', time: '18:30', caption: '', image: 'i' } }, replaced: {} } });
-  assert.deepEqual(moveEntry(auto, '2027-01-20', NOW), { target: 'autopost', key: 'upc:1', patch: { date: '2027-01-20', time: '10:00', now: null, skip: null }, past: false });
-  assert.deepEqual(moveEntry(mine, '2027-01-01', NOW), { target: 'planner', key: 'own:a', patch: { date: '2027-01-01', now: null, skip: null }, past: true });
+  assert.deepEqual(moveEntry(auto, '2027-01-20', NOW), { target: 'autopost', key: 'upc:1', patch: { date: '2027-01-20', time: '10:00', now: null, skip: null, resolve: null }, past: false });
+  assert.deepEqual(moveEntry(mine, '2027-01-01', NOW), { target: 'planner', key: 'own:a', patch: { date: '2027-01-01', now: null, skip: null, resolve: null }, past: true });
   assert.equal(moveEntry(make({ releaseRows: [row({ group: 'posted' })] })[0], '2027-01-20', NOW), null);
+});
+test('a post being published is not shown as a problem', () => {
+  const [e] = make({ planner: { posts: { 'own:a': { date: '2027-01-08', time: '09:00', caption: '', image: 'i' } }, replaced: {} }, state: { posts: { 'own:a': { status: 'posting', at: new Date(NOW - 60e3).toISOString() } } } });
+  assert.equal(e.status, 'posting');
 });

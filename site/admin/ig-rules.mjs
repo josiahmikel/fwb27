@@ -67,6 +67,7 @@ export function decide({ release, key, autopost, entry, now, handles, twin }) {
   if (status === 'backlog' && !pressed && !c.date) return out('ignore');   // a date set by hand brings it back
   const resolved = c.resolve && c.resolve.at !== entry?.usedResolve ? c.resolve.action : null;
   if (resolved === 'posted') return out('ignore');
+  if (c.skip && resolved === 'retry') return out('ignore');
   if (resolved !== 'retry') {
     if (status === 'posting' || status === 'check') return out('hold', 'Check Instagram: it may already have posted.');
     if (c.skip) return out('ignore');
@@ -94,6 +95,7 @@ export function decideOwn({ post, entry, now }) {
   if (status === 'posted') return out('ignore');
   const resolved = post.resolve && post.resolve.at !== entry?.usedResolve ? post.resolve.action : null;
   if (resolved === 'posted') return { action: 'ignore', done: true };
+  if (post.skip && resolved === 'retry') return out('ignore');
   if (resolved !== 'retry') {
     if (status === 'posting' || status === 'check') return out('hold', 'Check Instagram: it may already have posted.');
     if (post.skip) return out('ignore');
