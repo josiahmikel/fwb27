@@ -35,7 +35,7 @@ export function entries({ releaseRows, planner, state, now, removed = {}, feed =
     const status = entry?.status === 'posted' || d.done ? 'posted' : publishing ? 'posting' : d.action === 'hold' ? 'attention' : post.skip ? 'skipped' : 'scheduled';
     list.push({
       id, key: id, source: 'own', kind: 'yours', status, reason: publishing ? '' : d.reason || entry?.error || '', date: post.date, time: post.time,
-      title: (post.caption || '').split('\n')[0] || 'Untitled post', artist: '', caption: post.caption, image: post.image, live: true,
+      title: (post.caption || '').split('\n')[0] || 'Untitled post', artist: '', caption: post.caption, image: post.image, video: post.video, live: true,
       draggable: !['posted', 'posting'].includes(status),
     });
   }
@@ -50,7 +50,7 @@ export function entries({ releaseRows, planner, state, now, removed = {}, feed =
     const at = Date.parse(p.at);
     planned.push({
       id: 'ig:' + p.id, key: null, source: 'instagram', kind: 'live', status: 'posted', reason: '', date: laDate(at), time: laTime(at),
-      title: p.caption.split('\n')[0] || 'Instagram post', artist: '', caption: p.caption, cover: p.image, url: p.url, draggable: false,
+      title: p.caption.split('\n')[0] || 'Instagram post', artist: '', caption: p.caption, cover: p.image, play: p.video, url: p.url, draggable: false,
     });
   }
   return planned.sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time));

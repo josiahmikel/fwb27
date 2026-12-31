@@ -18,7 +18,7 @@ test('recent posts come back in one shape, videos with their still', async () =>
   ] }));
   assert.deepEqual(await makeApi({ token: 't', fetch }).recent(), [
     { id: '1', caption: 'Hi', image: 'https://cdn/1.jpg', url: 'https://ig/p/1', at: '2027-01-07T20:00:00.000Z' },
-    { id: '2', caption: '', image: 'https://cdn/2.jpg', url: 'https://ig/p/2', at: '2027-01-06T20:00:00.000Z' },
+    { id: '2', caption: '', image: 'https://cdn/2.jpg', url: 'https://ig/p/2', at: '2027-01-06T20:00:00.000Z', video: 'https://cdn/2.mp4' },
   ]);
 });
 

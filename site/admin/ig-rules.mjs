@@ -101,7 +101,7 @@ export function decideOwn({ post, entry, now }) {
     if (post.skip) return out('ignore');
     if (status === 'failed' && entry.attempts >= MAX_ATTEMPTS && !pressed) return out('hold', entry.error || 'Failed 3 times.');
   }
-  if (!post.image) return out('hold', 'It has no picture.');
+  if (!post.image && !post.video) return out('hold', 'It has no picture or video.');
   if ((post.caption || '').length > MAX_CAPTION) return out('hold', 'The caption is over 2,200 characters.');
   if (resolved === 'retry') return out('post');
   const due = post.now ? Date.parse(post.now) : laToUtc(post.date, post.time);

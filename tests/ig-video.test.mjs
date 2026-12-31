@@ -1,0 +1,44 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { driveId, driveDownload, fetchVideo } from '../site/admin/ig-video.mjs';
+import { decideOwn, laToUtc } from '../site/admin/ig-rules.mjs';
+import { makeApi } from '../scripts/instagram/api.mjs';
+
+const ID = '1AbC_dEf-GhIjKlMnOpQrStUvWxYz012';
+
+test('the file is found in the usual kinds of Drive link', () => {
+  for (const link of [`https://drive.google.com/file/d/${ID}/view?usp=sharing`, `https://drive.google.com/open?id=${ID}`, `https://drive.google.com/uc?export=download&id=${ID}`]) assert.equal(driveId(link), ID);
+  for (const link of ['', 'https://drive.google.com/drive/folders/' + ID, `https://evil.example/file/d/${ID}/view`, 'not a link']) assert.equal(driveId(link), '');
+});
+
+test('downloading refuses a web page, a failure and a file that is too big', async () => {
+  const reply = (body, headers, status = 200) => async () => new Response(body, { status, headers });
+  assert.equal((await fetchVideo(ID, { fetch: reply('abc', { 'content-type': 'video/mp4' }) })).length, 3);
+  await assert.rejects(fetchVideo(ID, { fetch: reply('<html>', { 'content-type': 'text/html' }) }), /Anyone with the link/);
+  await assert.rejects(fetchVideo(ID, { fetch: reply('no', {}, 404) }), /404/);
+  await assert.rejects(fetchVideo(ID, { fetch: reply('abc', { 'content-type': 'video/mp4', 'content-length': String(400e6) }) }), /300 MB/);
+  assert.ok(driveDownload(ID).includes(ID));
+});
+
+test('a video post needs no picture', () => {
+  const post = { date: '2027-01-08', time: '10:00', caption: 'c', video: ID };
+  assert.equal(decideOwn({ post, now: laToUtc('2027-01-08', '10:00') }).action, 'post');
+});
+
+test('a video is sent to Instagram as a Reel, and the key only to Instagram', async () => {
+  const calls = [];
+  let uri = 'https://rupload.facebook.com/ig-api-upload/v27.0/c1';
+  const fetch = async (url, o = {}) => {
+    calls.push({ url, o });
+    if (url.includes('assigned')) return new Response(JSON.stringify({ data: [{ id: '9' }] }));
+    if (url.includes('rupload')) return new Response(JSON.stringify({ success: true }));
+    return new Response(JSON.stringify({ id: 'c1', uri }));
+  };
+  const api = makeApi({ token: 't', fetch });
+  assert.equal(await api.createVideo(new Uint8Array([1, 2, 3]), 'hi'), 'c1');
+  assert.deepEqual(JSON.parse(calls[1].o.body), { media_type: 'REELS', upload_type: 'resumable', caption: 'hi' });
+  assert.deepEqual([calls[2].url, calls[2].o.headers.Authorization, calls[2].o.headers.offset, calls[2].o.headers.file_size], [uri, 'OAuth t', '0', '3']);
+  uri = 'https://evil.example/u';
+  await assert.rejects(api.createVideo(new Uint8Array([1]), 'x'));
+  assert.ok(!calls.some((c) => c.url.includes('evil')));
+});

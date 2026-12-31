@@ -229,3 +229,15 @@ test('a failed deploy does not stop the other posts', async () => {
   await ownRun(t, { deploy: async () => { throw new Error('502'); }, reachable: async (u) => !u.includes('ig-own') });
   assert.equal(t.count('publish'), 1);
 });
+
+test('an own video goes out from its Drive link, with no site deploy', async () => {
+  const t = await setup({ releases: [], autopost: { enabled: false } });
+  await plan(t, { posts: { 'own:v': { date: '2027-01-08', time: '10:00', caption: 'Clip', video: 'drive-id' } }, replaced: {} });
+  const asked = [];
+  t.api.createVideo = async (bytes, caption) => { asked.push([bytes.length, caption]); return 'c2'; };
+  let deploys = 0;
+  await t.go({ password: PW, video: async (id) => { asked.push(id); return new Uint8Array(5); }, deploy: async () => { deploys++; } });
+  assert.deepEqual(asked, ['drive-id', [5, 'Clip']]);
+  assert.equal(t.state().posts['own:v'].status, 'posted');
+  assert.equal(deploys, 0);
+});
