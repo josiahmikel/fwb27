@@ -178,11 +178,11 @@ export async function runJob({ root, now = Date.now(), api, save, reachable, liv
     if (!post.video && !image) { await unavailable(key, entry); continue; }
     if (dryRun) { result.posted.push(key); continue; }
     await publishOne({
-      key, image, entry, request: post, caption: post.caption || '', secrets: [post.caption, post.video],
-      ...(post.video ? { make: async () => api.createVideo(await video(post.video), post.caption || '') } : {}),
+      key, image, entry, request: post, caption: post.caption || '', secrets: [post.caption, post.video, ...(post.collaborators || [])],
+      make: async () => (post.video ? api.createVideo(await video(post.video), post.caption || '', post.collaborators) : api.createContainer(image, post.caption || '', post.collaborators)),
       stillWanted: async () => {
         const again = (await loadPlanner(root, password)).posts[key];
-        return Boolean(again) && again.caption === post.caption && again.image === post.image && again.video === post.video && decideOwn({ post: again, entry, now }).action === 'post';
+        return Boolean(again) && again.caption === post.caption && again.image === post.image && again.video === post.video && String(again.collaborators) === String(post.collaborators) && decideOwn({ post: again, entry, now }).action === 'post';
       },
     });
   }

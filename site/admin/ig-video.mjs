@@ -36,3 +36,14 @@ export function mentions(caption, names) {
   const known = names.filter(Boolean).sort((a, b) => b.length - a.length).map((n) => n.replace(/[.]/g, '\\.'));
   return known.length ? caption.replace(new RegExp(`(?<![\\w.@#/])(${known.join('|')})(?![\\w@/]|\\.\\w)`, 'gi'), '@$1') : caption;
 }
+
+// the accounts to invite onto a post, as typed: Instagram takes up to 3
+export function collaborators(text) {
+  const names = [];
+  for (const name of String(text).split(/[\s,]+/).map((n) => n.replace(/^@/, '')).filter(Boolean)) {
+    if (!/^[\w.]{1,30}$/.test(name)) throw new Error(`“${name}” is not an Instagram username.`);
+    if (!names.some((n) => n.toLowerCase() === name.toLowerCase())) names.push(name);
+  }
+  if (names.length > 3) throw new Error('You can invite up to 3 collaborators.');
+  return names;
+}

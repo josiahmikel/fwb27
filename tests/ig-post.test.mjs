@@ -241,3 +241,12 @@ test('an own video goes out from its Drive link, with no site deploy', async () 
   assert.equal(t.state().posts['own:v'].status, 'posted');
   assert.equal(deploys, 0);
 });
+
+test('an own post carries its collaborators to Instagram', async () => {
+  const t = await setup({ releases: [], autopost: { enabled: false } });
+  await plan(t, { posts: { 'own:v': { date: '2027-01-08', time: '10:00', caption: 'Clip', video: 'drive-id', collaborators: ['friend'] } }, replaced: {} });
+  const asked = [];
+  t.api.createVideo = async (bytes, caption, others) => { asked.push(others); return 'c2'; };
+  await t.go({ password: PW, video: async () => new Uint8Array(5) });
+  assert.deepEqual(asked, [['friend']]);
+});
