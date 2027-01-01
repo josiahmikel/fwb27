@@ -403,20 +403,44 @@ const LYRICS_MS = matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 3
 function slideLyrics(li, open) {
   const btn = li.querySelector('.ly-btn'), panel = li.querySelector('.ly');
   const from = panel.hidden ? 0 : panel.offsetHeight;   // mid-slide this is wherever it has got to
-  panel.getAnimations().forEach((a) => a.cancel());
+  [panel, ...panel.children].forEach((el) => el.getAnimations().forEach((a) => a.cancel()));
   panel.hidden = false;
-  const full = panel.offsetHeight;
   btn.setAttribute('aria-expanded', String(open));
   btn.textContent = open ? 'Hide lyrics' : 'Lyrics';
   li.classList.toggle('ly-open', open);
-  const shut = { height: '0px', paddingTop: '0px', paddingBottom: '0px', opacity: 0 };
-  const at = (h) => (h ? { height: h + 'px', opacity: 1 } : shut);
-  const slide = panel.animate([at(from), at(open ? full : 0)], { duration: LYRICS_MS, easing: 'cubic-bezier(.25, .7, .25, 1)', fill: 'forwards' });
+  if (!LYRICS_MS) { panel.hidden = !open; return 0; }
+  const { frames, ms } = foldLines(panel, open, from);
+  const slide = panel.animate(frames, { duration: ms, fill: 'both' });
   slide.onfinish = () => { if (!open) panel.hidden = true; slide.cancel(); };
+  return ms;
+}
+// Each line folds out like the extra streaming buttons do; folding in is the same backwards, last line first.
+// The panel's height (and so the row's tint) is keyed to the same moments, so its edge travels with the lines.
+function foldLines(panel, open, from) {
+  const lines = [...panel.children], full = panel.offsetHeight;
+  const away = { opacity: 0, transform: 'translateY(-10px) scale(.94)' }, here = { opacity: 1, transform: 'none' };
+  const top = (l) => l.offsetTop - lines[0].offsetTop;
+  const shut = { height: '0px', paddingBottom: '0px' };
+  const start = from ? { height: from + 'px' } : shut;
+  if (open) {   // the stagger stops growing once it is past what fits on screen
+    const step = 35, cap = 24, n = Math.min(lines.length, cap + 1), ms = (n - 1) * step + 180;
+    lines.forEach((l, k) => l.animate([away, here], { duration: 180, delay: Math.min(k, cap) * step, easing: 'cubic-bezier(.2, .75, .25, 1)', fill: 'backwards' }));
+    const edge = lines.slice(0, n).map((l, k) => ({ height: Math.max(from, top(l) + l.offsetHeight) + 'px', offset: (k * step + 90) / ms }));
+    return { frames: [start, ...edge, { height: full + 'px', offset: 1 }], ms };
+  }
+  const view = panel.closest('.hl-sheet').getBoundingClientRect();
+  const seen = lines.map((l) => { const r = l.getBoundingClientRect(); return r.bottom > view.top && r.top < view.bottom; });
+  const first = seen.indexOf(true), last = seen.lastIndexOf(true), step = 20, cap = 12;
+  const delay = (k) => Math.min(Math.max(last - k, 0), cap) * step;
+  lines.forEach((l, k) => l.animate([here, away], { duration: 140, delay: delay(k), easing: 'cubic-bezier(.4, 0, .8, .4)', fill: 'forwards' }));
+  if (first < 0) return { frames: [start, shut], ms: LYRICS_MS };
+  const ms = delay(first) + 220, edge = [];
+  for (let k = last; k >= Math.max(first, last - cap); k--) edge.push({ height: Math.min(from, top(lines[k])) + 'px', offset: (delay(k) + 70) / ms });
+  return { frames: [start, ...edge, { ...shut, offset: 1 }], ms };
 }
 // When lyrics above fold away, keep the row that was clicked where it is on screen.
-function holdInPlace(li, top) {
-  const sheet = li.closest('.hl-sheet'), until = performance.now() + LYRICS_MS + 60;
+function holdInPlace(li, top, ms) {
+  const sheet = li.closest('.hl-sheet'), until = performance.now() + ms + 60;
   const step = () => {
     sheet.scrollTop += li.getBoundingClientRect().top - top;
     if (performance.now() < until) requestAnimationFrame(step);
@@ -428,15 +452,19 @@ function addLyrics(li, wrap, t) {
   const btn = document.createElement('button');
   btn.type = 'button'; btn.className = 'ly-btn'; btn.textContent = 'Lyrics'; btn.setAttribute('aria-expanded', 'false');
   const panel = document.createElement('div');
-  panel.className = 'ly'; panel.hidden = true; panel.textContent = t.lyrics;
+  panel.className = 'ly'; panel.hidden = true;
+  for (const text of t.lyrics.split('\n')) {
+    const line = document.createElement('span'); line.className = 'ly-line'; line.textContent = text || '\u00a0';
+    panel.append(line);
+  }
   for (const el of [btn, panel]) for (const type of ['click', 'pointerdown', 'keydown']) el.addEventListener(type, (e) => { if (e.key !== 'Escape') e.stopPropagation(); });
   btn.addEventListener('click', () => {
     const open = btn.getAttribute('aria-expanded') !== 'true';
     const others = open ? [...li.parentElement.children].filter((o) => o !== li && o.classList.contains('ly-open')) : [];
     const heldAt = others.length ? li.getBoundingClientRect().top : null;
-    others.forEach((o) => slideLyrics(o, false));   // one song's lyrics at a time
+    const closing = others.map((o) => slideLyrics(o, false));   // one song's lyrics at a time
     slideLyrics(li, open);
-    if (heldAt !== null) holdInPlace(li, heldAt);
+    if (heldAt !== null) holdInPlace(li, heldAt, Math.max(...closing));
   });
   wrap.append(btn); li.append(panel);
 }
@@ -914,7 +942,21 @@ function stepHL(dir) {            // left / right arrow: browse the other releas
   hlIdx = mod(hlIdx + dir, N);
   hl.classList.add('swap');
   if (releases[hlIdx]?.slug) history.replaceState(null, '', '#' + releases[hlIdx].slug);
-  setTimeout(() => { fillHL(hlIdx); hl.classList.remove('swap'); }, 200);
+  setTimeout(() => { fillHL(hlIdx); hlSheet.scrollTop = 0; hl.classList.remove('swap'); }, 200);
+}
+// desktop: an arrow shows while the pointer is over the background (that side's arrow), never over the card
+hl.addEventListener('pointermove', (e) => {
+  const onBackground = e.target === hl || e.target.classList.contains('hl-glow') || e.target.closest('.hl-edge');
+  if (onBackground) hl.dataset.side = e.clientX < innerWidth / 2 ? 'prev' : 'next';
+  else delete hl.dataset.side;
+});
+hl.addEventListener('pointerleave', () => { delete hl.dataset.side; });
+if (N > 1) for (const [dir, side, label, path] of [[-1, 'prev', 'Previous release', 'M14.5 5l-7 7 7 7'], [1, 'next', 'Next release', 'M9.5 5l7 7-7 7']]) {
+  const edge = document.createElement('button');
+  edge.type = 'button'; edge.className = `hl-edge hl-edge-${side}`; edge.setAttribute('aria-label', label);
+  edge.innerHTML = `<span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${path}"/></svg></span>`;
+  edge.addEventListener('click', () => stepHL(dir));
+  hl.append(edge);
 }
 function openFromHash() {
   const slug = location.hash.slice(1);

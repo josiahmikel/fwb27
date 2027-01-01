@@ -328,8 +328,30 @@ li[data-artist="April Fridae" i] .ring-crop, li[data-artist="April Fridae" i] .g
 .ly-btn:hover, .ly-btn[aria-expanded="true"] { background: rgba(var(--accent-rgb), .12); color: var(--accent); }
 .ly-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .ly { grid-column: 2 / -1; overflow: hidden; white-space: pre-line; font-size: 15px; line-height: 1.65; color: var(--ink); padding: 4px 12px 18px 0; cursor: text; user-select: text; -webkit-user-select: text; }
+.ly-line { display: block; transform-origin: left center; }
 .hl-tracks li.ly-open .prog { bottom: auto; top: 32px; }
 /* the row stays lit for as long as its lyrics are open (the extra classes outrank the hover rules) */
 .hl-tracks li.ly-open.ly-open { background: rgba(var(--accent-rgb), .12); }
 .hl-tracks li.ly-open.ly-open .trk-t, .hl-tracks li.ly-open.ly-open .trk-d, .hl-tracks li.ly-open.ly-open .trk-n { color: var(--accent); }
 .hl-tracks li.ly-open::after { opacity: 0; }
+
+/* Arrows at the sides of the screen for stepping through releases (mouse and trackpad only) */
+.hl-edge { display: none; }
+@media (hover: hover) and (pointer: fine) and (min-width: 761px) {   /* narrower than this the card fills the screen: no background to hover */
+  /* never wider than the margin beside the card, so hovering the card shows nothing */
+  .hl-edge { display: grid; place-items: center; position: absolute; top: 12%; bottom: 12%; width: min(96px, var(--gap)); padding: 0; border: 0; background: none; color: var(--ink); cursor: pointer; }
+  .hl-edge { --gap: max(3vw, calc((100% - 1040px) / 2)); }   /* the background between the card and the screen edge */
+  .hl-edge-prev { left: calc((var(--gap) - min(96px, var(--gap))) / 2); }   /* centred in that gap */
+  .hl-edge-next { right: calc((var(--gap) - min(96px, var(--gap))) / 2); }
+  .hl-edge { -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }   /* quick clicks must not select it */
+  .hl-edge span { display: grid; place-items: center; width: min(40px, calc(100% - 4px)); aspect-ratio: 1; color: transparent; transition: color .18s ease; }
+  .hl[data-side="prev"] .hl-edge-prev span, .hl[data-side="next"] .hl-edge-next span, .hl-edge:focus-visible span { color: var(--accent); }
+  .hl-edge:focus { outline: none; }
+  .hl-edge:focus-visible span { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .hl-edge svg { width: 80%; height: 80%; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+}
+@media (prefers-reduced-motion: reduce) { .hl-edge span { transition: none; } }
+
+/* No scroll bar on the card; it still scrolls */
+.hl-sheet { scrollbar-width: none; }
+.hl-sheet::-webkit-scrollbar { display: none; }
