@@ -11,6 +11,10 @@
 :root { color-scheme: dark; --bg: #161618; --surface: #1e1e21; --raise: #28282c; --line: #313136; --ink: #ededef; --ink2: #95959d; --accent: #ededef; --accent-rgb: 237, 237, 239; --yours: #4c82f7; --warn: #e8a94a; --bad: #f26d62; --side: 208px; --panel: 420px; }
 * { box-sizing: border-box; margin: 0; padding: 0; }
 [hidden] { display: none !important; }
+.tracks.edit li { grid-template-columns: 24px minmax(0, 1fr) auto auto; column-gap: 4px; }
+.lyb { font-size: 16px; line-height: 1; color: var(--ink2); }
+.lyb.has, .lyb[aria-expanded="true"] { color: var(--ink); }
+.lyt { grid-column: 2 / -1; width: 100%; box-sizing: border-box; height: auto; min-height: 180px; margin: 4px 0 10px; resize: vertical; line-height: 1.5; font-family: inherit; }
 html { background: var(--bg); }
 body { min-height: 100vh; color: var(--ink); font: 14px/1.45 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", Helvetica, Arial, sans-serif; -webkit-font-smoothing: antialiased; }
 button, input, select, textarea { font: inherit; color: inherit; }
@@ -236,6 +240,9 @@ const nice = (s) => String(s || '').replace(/_/g, ' ').replace(/^./, (c) => c.to
 const bare = (u) => String(u || '').replace(/^0+/, '');
 const keyOf = (r) => (r.upc && bare(r.upc) ? 'upc:' + bare(r.upc) : 'id:' + r.id);
 let readLink = () => null;   // loaded beside the page, so a paste can pick the service itself
+let lyricsImported = {};   // what Too Lost had, from the last build
+const lyricKey = (t) => String(t || '').trim().replace(/\s+/g, ' ').toLowerCase();
+const tidyLyrics = (t) => String(t || '').replace(/\r\n?/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
 import('./link-service.mjs').then((m) => { readLink = m.readLink; }).catch(() => {});
 const STORES = { spotify: 'Spotify', apple: 'Apple Music', itunes: 'iTunes', amazon: 'Amazon Music', youtubeMusic: 'YouTube', tidal: 'Tidal', deezer: 'Deezer', bandcamp: 'Bandcamp', pandora: 'Pandora', iheart: 'iHeartRadio', soundcloud: 'SoundCloud', napster: 'Napster', audiomack: 'Audiomack', anghami: 'Anghami', trebel: 'Trebel', kkbox: 'KKBOX', nina: 'Nina' };
 const TYPES = { single: 'Single', ep: 'EP', album: 'Album', compile: 'Compilation' };
@@ -258,6 +265,7 @@ async function load(password) {
 async function loadSite() {
   const get = async (p, d) => { try { const r = await fetch(p + '?_=' + Date.now(), { cache: 'no-store' }); return r.ok ? await r.json() : d; } catch { return d; } };
   const [rel, o, s] = await Promise.all([get('../data/releases.json', { releases: [] }), get('../data/overrides.json', {}), get('../data/site.json', {})]);
+  lyricsImported = await get('../data/lyrics.json', {});
   raw = rel.releases || []; ov = { site: {}, artists: [], added: [], releases: {}, order: [], stopWatching: [], unhide: [], ...o }; site = s;
 }
 const allRaw = () => [...raw, ...(ov.added || [])];
@@ -270,6 +278,7 @@ function effective(r) {
   if (Array.isArray(o.tracks)) x.tracks = o.tracks.map((t) => (typeof t === 'string' ? t : t.title));
   for (const [k, v] of Object.entries(o.links || {})) { if (v) x.links[k] = v; else delete x.links[k]; }
   x.customLinks = o.customLinks || [];
+  if (o.lyrics) x.lyrics = o.lyrics;
   if (o.videos) x.videos = o.videos;
   if (o.accent) x.accent = o.accent;
   x.noPreviews = !!o.noPreviews;
@@ -429,9 +438,10 @@ function openEditor(key) {
   const src = key ? allRaw().find((r) => keyOf(r) === key) : null;
   const e = src ? effective(src) : { title: '', artist: '', type: 'single', date: new Date().toISOString().slice(0, 10), genre: '', cover: '', tracks: [], links: {}, customLinks: [], hidden: false };
   D = { src, isNew: !src, title: e.title || '', artist: e.artist || '', type: (e.type || 'single').toLowerCase(), date: e.date || '', genre: e.genre || '', cover: e.cover || '', tracks: [...(e.tracks || [])], links: { ...e.links }, custom: (e.customLinks || []).map((l) => ({ ...l })), hidden: !!e.hidden, accent: e.accent || '', noPreviews: !!e.noPreviews, videos: (e.videos || []).map((v) => ({ title: v.title || '', url: v.url || (v.id ? 'https://youtu.be/' + v.id : '') })), pop: null };
+  D.lyrics = { ...(src ? lyricsImported[keyOf(src)] : {}), ...(e.lyrics || {}) };
   D.snap = snapshot(); drawEditor(); $('editor').hidden = false; pvDrawer(true);
 }
-const snapshot = () => { const { snap, src, pop, showUrl, ...edits } = D; return JSON.stringify(edits); };
+const snapshot = () => { const { snap, src, pop, showUrl, openLyrics, ...edits } = D; return JSON.stringify(edits); };
 const dirty = () => Boolean(D) && snapshot() !== D.snap;
 function closeEditor() {
   if (dirty() && !confirm('Discard your changes to this release?')) return false;
@@ -458,6 +468,20 @@ function popHtml() {
     <input class="field" id="pname" placeholder="Name (e.g. Beatport)" value="${esc(p.name || '')}" ${sel === 'custom' ? '' : 'hidden'}>
     <div class="acts"><button class="btn small" id="pcancel">Cancel</button><button class="btn small primary" id="pok">Done</button></div></div>`;
 }
+// Only for songs that are out: the saved edits are public, so nothing unreleased goes in them.
+const released = () => Boolean(D.date) && D.date <= new Date().toISOString().slice(0, 10);
+// + when a track has no lyrics yet, ≡ once it does
+function markLyrics(b, has) {
+  const label = has ? 'Edit lyrics' : 'Add lyrics';
+  b.textContent = has ? '≡' : '+'; b.title = label; b.setAttribute('aria-label', label); b.classList.toggle('has', has);
+}
+function trackRow(x, i) {
+  const title = x.trim(), text = D.lyrics[lyricKey(title)] || '';
+  const open = released() && D.openLyrics === i;
+  const button = released() ? `<button type="button" class="ic lyb ${text.trim() ? 'has' : ''}" data-lyopen="${i}" aria-expanded="${open}" title="${text.trim() ? 'Edit' : 'Add'} lyrics" aria-label="${text.trim() ? 'Edit' : 'Add'} lyrics">${text.trim() ? '≡' : '+'}</button>` : '<span></span>';
+  return `<li><input class="ed" data-t="${i}" value="${esc(x)}">${button}<span class="tk"><button class="ic" data-up="${i}" title="Move up">↑</button><button class="ic" data-dn="${i}" title="Move down">↓</button><button class="ic" data-del="${i}" title="Remove">×</button></span>
+    ${open ? `<textarea class="field lyt" rows="10" data-ly="${i}" aria-label="Lyrics for ${esc(title)}" placeholder="Paste the lyrics">${esc(text)}</textarea>` : ''}</li>`;
+}
 function drawEditor() {
   const e = $('editor'), t = D.tracks;
   const prevFocus = document.activeElement?.id;
@@ -479,7 +503,8 @@ function drawEditor() {
         <label>Genre<input class="ed" id="egenre" value="${esc(D.genre)}" placeholder="Optional"></label>
       </div>
       <h3>Tracks</h3>
-      ${t.length ? `<ol class="tracks edit">${t.map((x, i) => `<li><input class="ed" data-t="${i}" value="${esc(x)}"><span class="tk"><button class="ic" data-up="${i}" title="Move up">↑</button><button class="ic" data-dn="${i}" title="Move down">↓</button><button class="ic" data-del="${i}" title="Remove">×</button></span></li>`).join('')}</ol>` : '<p class="none-t" style="margin-top:0">No tracks listed.</p>'}
+      ${t.length ? `<ol class="tracks edit">${t.map(trackRow).join('')}</ol>` : '<p class="none-t" style="margin-top:0">No tracks listed.</p>'}
+      ${t.length && !released() ? '<p class="note" style="margin-top:8px">Lyrics can be added from release day.</p>' : ''}
       <div class="row"><button class="lk add" id="addtrack">+ Add track</button></div>
       ${D.src && (D.src.previews || []).length && t.length !== (D.src.tracks || []).length ? '<p class="note" style="margin-top:8px">Changing the number of tracks removes the 30-second previews for this release.</p>' : ''}
       <h3>Streaming links</h3>
@@ -512,9 +537,29 @@ function drawEditor() {
   on('cfile', 'change', async (x) => { const f = x.target.files[0]; if (!f) return; try { toast('Uploading cover…'); D.cover = await uploadCover(f, D.title || 'cover'); drawEditor(); toast('Cover added. Press Save to keep it.'); } catch (err) { toast(err.message, true); } });
   on('curl', 'change', (x) => { const v = x.target.value.trim(); if (v) { D.cover = v; D.showUrl = false; drawEditor(); } });
   e.querySelectorAll('[data-t]').forEach((n) => n.addEventListener('input', () => (D.tracks[+n.dataset.t] = n.value)));
-  e.querySelectorAll('[data-up]').forEach((n) => (n.onclick = () => { const i = +n.dataset.up; if (i > 0) { [D.tracks[i - 1], D.tracks[i]] = [D.tracks[i], D.tracks[i - 1]]; drawEditor(); } }));
-  e.querySelectorAll('[data-dn]').forEach((n) => (n.onclick = () => { const i = +n.dataset.dn; if (i < D.tracks.length - 1) { [D.tracks[i + 1], D.tracks[i]] = [D.tracks[i], D.tracks[i + 1]]; drawEditor(); } }));
-  e.querySelectorAll('[data-del]').forEach((n) => (n.onclick = () => { D.tracks.splice(+n.dataset.del, 1); drawEditor(); }));
+  // a renamed track keeps its lyrics
+  e.querySelectorAll('[data-t]').forEach((n) => n.addEventListener('change', () => {
+    const from = lyricKey(n.defaultValue), to = lyricKey(n.value);
+    if (from !== to && D.lyrics[from] && !D.lyrics[to]) { D.lyrics[to] = D.lyrics[from]; D.lyrics[from] = ''; }
+    n.defaultValue = n.value;
+    // update this row's button in place: a redraw here would swallow the click that took focus away
+    const btn = e.querySelector(`[data-lyopen="${n.dataset.t}"]`), has = Boolean((D.lyrics[to] || '').trim());
+    if (btn) markLyrics(btn, has);
+  }));
+  e.querySelectorAll('[data-up]').forEach((n) => (n.onclick = () => { const i = +n.dataset.up; if (i > 0) { [D.tracks[i - 1], D.tracks[i]] = [D.tracks[i], D.tracks[i - 1]]; D.openLyrics = null; drawEditor(); } }));
+  e.querySelectorAll('[data-dn]').forEach((n) => (n.onclick = () => { const i = +n.dataset.dn; if (i < D.tracks.length - 1) { [D.tracks[i + 1], D.tracks[i]] = [D.tracks[i], D.tracks[i + 1]]; D.openLyrics = null; drawEditor(); } }));
+  e.querySelectorAll('[data-del]').forEach((n) => (n.onclick = () => { D.tracks.splice(+n.dataset.del, 1); D.openLyrics = null; drawEditor(); }));
+  e.querySelectorAll('[data-lyopen]').forEach((n) => (n.onclick = () => {
+    const i = +n.dataset.lyopen;
+    D.openLyrics = D.openLyrics === i ? null : i;   // one at a time
+    drawEditor();
+    if (D.openLyrics === i) e.querySelector('[data-ly]').focus();
+  }));
+  e.querySelectorAll('[data-ly]').forEach((n) => n.addEventListener('input', () => {
+    const i = +n.dataset.ly, b = e.querySelector(`[data-lyopen="${i}"]`), has = Boolean(n.value.trim());
+    D.lyrics[lyricKey(D.tracks[i])] = n.value;
+    markLyrics(b, has);
+  }));
   e.querySelectorAll('[data-vt]').forEach((n) => n.addEventListener('input', () => (D.videos[+n.dataset.vt].title = n.value)));
   e.querySelectorAll('[data-vu]').forEach((n) => n.addEventListener('input', () => (D.videos[+n.dataset.vu].url = n.value)));
   e.querySelectorAll('[data-vdel]').forEach((n) => (n.onclick = () => { D.videos.splice(+n.dataset.vdel, 1); drawEditor(); }));
@@ -560,11 +605,16 @@ async function saveRelease() {
   if (bad) { toast('That is not a YouTube link: ' + bad.url, true); return; }
   const videos = D.videos.filter((v) => ytId(v.url)).map((v) => ({ title: v.title.trim(), url: v.url.trim() }));
   const next = structuredClone(ov);
+  // keep only what differs from Too Lost; an emptied box is saved as '' so it stays hidden
+  const theirs = (D.src && lyricsImported[keyOf(D.src)]) || {};
+  const lyrics = Object.fromEntries(Object.entries(D.lyrics).map(([k, v]) => [k, tidyLyrics(v)]).filter(([k, v]) => v !== (theirs[k] || '')));
+  const hasLyrics = Object.keys(lyrics).length > 0;
   const tracks = D.tracks.map((x) => x.trim()).filter(Boolean);
   const links = Object.fromEntries(Object.entries(D.links).filter(([, v]) => v));
   if (D.isNew || D.src.id?.startsWith('m-')) {
     // a release added by hand: the whole record lives in "added"
     const rec = { ...(D.src || {}), id: D.src?.id || 'm-' + Date.now().toString(36), title: D.title.trim(), artist: D.artist.trim(), artists: [D.artist.trim()], type: D.type, date: D.date, genre: D.genre.trim(), cover: D.cover, tracks, links, customLinks: D.custom, videos, ...(D.accent ? { accent: D.accent } : {}) };
+    if (hasLyrics) rec.lyrics = lyrics; else delete rec.lyrics;
     if (D.noPreviews) next.releases['id:' + rec.id] = { ...(next.releases['id:' + rec.id] || {}), noPreviews: true };
     next.added = (next.added || []).filter((a) => a.id !== rec.id).concat(rec);
     const k = 'id:' + rec.id; const keep = { ...(next.releases[k] || {}) }; if (D.hidden) keep.hidden = true; else delete keep.hidden; if (!D.noPreviews) delete keep.noPreviews; if (Object.keys(keep).length) next.releases[k] = keep; else delete next.releases[k];
@@ -582,6 +632,7 @@ async function saveRelease() {
   if (D.hidden) o.hidden = true;
   if (D.accent) o.accent = D.accent;
   if (D.noPreviews) o.noPreviews = true;
+  if (hasLyrics) o.lyrics = lyrics;
   if (Object.keys(o).length) next.releases[keyOf(s)] = o; else delete next.releases[keyOf(s)];
   await commit(next, 'Release saved');
 }

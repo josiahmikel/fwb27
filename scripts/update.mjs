@@ -10,6 +10,7 @@ import { render, DEFAULT_INSTAGRAM } from './render.mjs';
 import { lookup as odesliLookup } from './odesli.mjs';
 import { buildAdmin } from './admin.mjs';
 import { loadOverrides, applyOverrides, applySite } from './overrides.mjs';
+import { fromCatalog, lyricsFor } from './lyrics.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const DATA = path.join(ROOT, 'site', 'data', 'releases.json');
@@ -529,7 +530,14 @@ await writeJson(DATA, { label: config.labelName, updated: changed ? now : existi
 // so removing an edit puts the automatic value back. The admin page reads both.
 const basePath = (() => { try { return new URL(config.siteUrl).pathname.replace(/\/+$/, ''); } catch { return ''; } })();
 const effective = applyOverrides(list, overrides, basePath);
-await render(ROOT, config, effective);
+// Lyrics: refresh from the Too Lost import when this machine has one; otherwise keep what was saved before.
+const today = now.slice(0, 10);
+const catalog = await readJson(path.join(ROOT, 'data', 'catalog-import.json'), null);
+const savedLyrics = await readJson(path.join(ROOT, 'data', 'lyrics.json'), {});
+const imported = catalog?.releases ? { ...savedLyrics, ...fromCatalog(list, catalog.releases, today) } : savedLyrics;
+await writeJson(path.join(ROOT, 'data', 'lyrics.json'), imported);
+await writeJson(path.join(ROOT, 'site', 'data', 'lyrics.json'), imported);
+await render(ROOT, config, effective.map((r) => ({ ...r, trackLyrics: lyricsFor(r, imported, today) })));
 await writeJson(path.join(ROOT, 'site', 'data', 'overrides.json'), overrides);
 await writeJson(path.join(ROOT, 'site', 'data', 'site.json'), {
   siteTitle: config.siteTitle, siteUrl: config.siteUrl, footerName: config.footerName || 'Friends With Bears Records',

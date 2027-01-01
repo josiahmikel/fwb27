@@ -52,6 +52,7 @@ export function applyOverrides(list, ov, basePath = '') {
       }
       for (const [k, v] of Object.entries(o.links || {})) { if (v) x.links[k] = clean(v); else delete x.links[k]; }
       if (Array.isArray(o.videos)) x.videos = o.videos;
+      if (o.lyrics) x.lyrics = o.lyrics;
       if (Array.isArray(o.customLinks)) x.customLinks = o.customLinks.filter((l) => l?.name && /^https?:\/\//.test(l.url || ''));
     }
     x.cover = coverPath(x.cover);

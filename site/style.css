@@ -128,20 +128,25 @@ html, body { height: 100%; overflow: hidden; overscroll-behavior: none; backgrou
 .hl-tracks li[data-preview] { cursor: pointer; }
 .hl-tracks li::after { content: ""; position: absolute; left: 40px; right: 12px; bottom: 0; height: 1px; background: var(--line); }
 .hl-tracks li:last-child::after { display: none; }
-.hl-tracks li[data-preview]:is(:hover, :focus-within) { background: rgba(var(--accent-rgb), .12); }
-.hl-tracks li[data-preview]:is(:hover, :focus-within) .trk-t,
-.hl-tracks li[data-preview]:is(:hover, :focus-within) .trk-d,
-.hl-tracks li[data-preview]:is(:hover, :focus-within) .trk-n { color: var(--accent); }
-.hl-tracks li[data-preview]:is(:hover, :focus-within)::after, .hl-tracks li.playing::after { opacity: 0; }
+@media (hover: hover) { .hl-tracks li[data-preview]:hover { background: rgba(var(--accent-rgb), .12); } }
+.hl-tracks li[data-preview]:has(:focus-visible) { background: rgba(var(--accent-rgb), .12); }
+@media (hover: hover) { .hl-tracks li[data-preview]:hover .trk-t, .hl-tracks li[data-preview]:hover .trk-d, .hl-tracks li[data-preview]:hover .trk-n { color: var(--accent); } }
+.hl-tracks li[data-preview]:has(:focus-visible) .trk-t, .hl-tracks li[data-preview]:has(:focus-visible) .trk-d, .hl-tracks li[data-preview]:has(:focus-visible) .trk-n { color: var(--accent); }
+@media (hover: hover) { .hl-tracks li[data-preview]:hover::after { opacity: 0; } }
+.hl-tracks li[data-preview]:has(:focus-visible)::after, .hl-tracks li.playing::after { opacity: 0; }
 .trk-btn { all: unset; box-sizing: border-box; position: relative; display: grid; place-items: center; width: 40px; height: 46px; cursor: pointer; color: var(--ink2); }
 .trk-btn:focus-visible { box-shadow: inset 0 0 0 2px rgba(var(--accent-rgb), .45); border-radius: 8px; }
 .trk-n { font-size: 15px; font-variant-numeric: tabular-nums; color: var(--ink2); text-align: center; width: 40px; }
 .trk-btn .ic-play, .trk-btn .ic-pause { display: none; }
 .trk-btn svg { width: 15px; height: 15px; fill: currentColor; }
-.hl-tracks li[data-preview]:hover .trk-n, .hl-tracks li:focus-within .trk-n { display: none; }
-.hl-tracks li[data-preview]:hover .ic-play, .hl-tracks li:focus-within .ic-play { display: block; color: var(--accent); }
-.hl-tracks li.playing:hover .ic-pause, .hl-tracks li.playing:focus-within .ic-pause { display: block; color: var(--accent); }
-.hl-tracks li.paused:hover .ic-play, .hl-tracks li.paused:focus-within .ic-play { display: block; color: var(--accent); }
+@media (hover: hover) { .hl-tracks li[data-preview]:hover .trk-n { display: none; } }
+.hl-tracks li:has(:focus-visible) .trk-n { display: none; }
+@media (hover: hover) { .hl-tracks li[data-preview]:hover .ic-play { display: block; color: var(--accent); } }
+.hl-tracks li:has(:focus-visible) .ic-play { display: block; color: var(--accent); }
+@media (hover: hover) { .hl-tracks li.playing:hover .ic-pause { display: block; color: var(--accent); } }
+.hl-tracks li.playing:has(:focus-visible) .ic-pause { display: block; color: var(--accent); }
+@media (hover: hover) { .hl-tracks li.paused:hover .ic-play { display: block; color: var(--accent); } }
+.hl-tracks li.paused:has(:focus-visible) .ic-play { display: block; color: var(--accent); }
 .hl-tracks li.playing .ic-play { display: none !important; }
 .trk-t { font-size: 15px; line-height: 1.25; letter-spacing: -.005em; padding-right: 12px; overflow-wrap: anywhere; }
 .hl-tracks li.playing .trk-t { color: var(--accent); }
@@ -317,3 +322,14 @@ html.dark .tl-chip { background: rgba(255, 255, 255, .08); }
 html.dark .tl-tip { background: rgba(58, 58, 60, .94); }
 /* April Fridae covers keep a white background in both modes */
 li[data-artist="April Fridae" i] .ring-crop, li[data-artist="April Fridae" i] .g-cover, .hl-cover-frame[data-artist="April Fridae" i], .hl-more-cover[data-artist="April Fridae" i] { background: #fff !important; }
+
+/* Lyrics on a track row */
+.ly-btn { margin-left: auto; flex: none; border: 0; background: none; padding: 6px 8px; font-family: inherit; font-size: 12px; font-weight: 500; line-height: 1; color: var(--ink2); border-radius: 6px; cursor: pointer; }
+.ly-btn:hover, .ly-btn[aria-expanded="true"] { background: rgba(var(--accent-rgb), .12); color: var(--accent); }
+.ly-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.ly { grid-column: 2 / -1; overflow: hidden; white-space: pre-line; font-size: 15px; line-height: 1.65; color: var(--ink); padding: 4px 12px 18px 0; cursor: text; user-select: text; -webkit-user-select: text; }
+.hl-tracks li.ly-open .prog { bottom: auto; top: 32px; }
+/* the row stays lit for as long as its lyrics are open (the extra classes outrank the hover rules) */
+.hl-tracks li.ly-open.ly-open { background: rgba(var(--accent-rgb), .12); }
+.hl-tracks li.ly-open.ly-open .trk-t, .hl-tracks li.ly-open.ly-open .trk-d, .hl-tracks li.ly-open.ly-open .trk-n { color: var(--accent); }
+.hl-tracks li.ly-open::after { opacity: 0; }

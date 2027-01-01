@@ -54,6 +54,7 @@ export async function render(root, config, releases) {
         explicit: Boolean(det.explicit),
         writers: det.writers || [],
         credits: det.credits || [],
+        ...(r.trackLyrics?.[i] ? { lyrics: r.trackLyrics[i] } : {}),
       };
     }).filter((t) => t.title),
     links: storeLinks(r),

@@ -399,6 +399,47 @@ const hl = document.getElementById('hl');
 const hlSheet = hl.querySelector('.hl-sheet'), hlCoverFrame = hl.querySelector('.hl-cover-frame'), hlCover = hl.querySelector('.hl-cover'), hlClose = hl.querySelector('.hl-close'), hlShare = hl.querySelector('.hl-share');
 const hlCoverSpin = bindAprilSpin(hlCoverFrame);
 const hlTracks = hl.querySelector('.hl-tracks'), hlLinks = hl.querySelector('.hl-links');
+const LYRICS_MS = matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 340;
+function slideLyrics(li, open) {
+  const btn = li.querySelector('.ly-btn'), panel = li.querySelector('.ly');
+  const from = panel.hidden ? 0 : panel.offsetHeight;   // mid-slide this is wherever it has got to
+  panel.getAnimations().forEach((a) => a.cancel());
+  panel.hidden = false;
+  const full = panel.offsetHeight;
+  btn.setAttribute('aria-expanded', String(open));
+  btn.textContent = open ? 'Hide lyrics' : 'Lyrics';
+  li.classList.toggle('ly-open', open);
+  const shut = { height: '0px', paddingTop: '0px', paddingBottom: '0px', opacity: 0 };
+  const at = (h) => (h ? { height: h + 'px', opacity: 1 } : shut);
+  const slide = panel.animate([at(from), at(open ? full : 0)], { duration: LYRICS_MS, easing: 'cubic-bezier(.25, .7, .25, 1)', fill: 'forwards' });
+  slide.onfinish = () => { if (!open) panel.hidden = true; slide.cancel(); };
+}
+// When lyrics above fold away, keep the row that was clicked where it is on screen.
+function holdInPlace(li, top) {
+  const sheet = li.closest('.hl-sheet'), until = performance.now() + LYRICS_MS + 60;
+  const step = () => {
+    sheet.scrollTop += li.getBoundingClientRect().top - top;
+    if (performance.now() < until) requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+}
+// A "Lyrics" toggle on a track row. Clicks inside it must not reach the row, which plays the preview.
+function addLyrics(li, wrap, t) {
+  const btn = document.createElement('button');
+  btn.type = 'button'; btn.className = 'ly-btn'; btn.textContent = 'Lyrics'; btn.setAttribute('aria-expanded', 'false');
+  const panel = document.createElement('div');
+  panel.className = 'ly'; panel.hidden = true; panel.textContent = t.lyrics;
+  for (const el of [btn, panel]) for (const type of ['click', 'pointerdown', 'keydown']) el.addEventListener(type, (e) => { if (e.key !== 'Escape') e.stopPropagation(); });
+  btn.addEventListener('click', () => {
+    const open = btn.getAttribute('aria-expanded') !== 'true';
+    const others = open ? [...li.parentElement.children].filter((o) => o !== li && o.classList.contains('ly-open')) : [];
+    const heldAt = others.length ? li.getBoundingClientRect().top : null;
+    others.forEach((o) => slideLyrics(o, false));   // one song's lyrics at a time
+    slideLyrics(li, open);
+    if (heldAt !== null) holdInPlace(li, heldAt);
+  });
+  wrap.append(btn); li.append(panel);
+}
 const detailsBox = hl.querySelector('.tl-details'), detailsBody = hl.querySelector('.tl-details-body'), tipEl = document.getElementById('tl-tip');
 const moreBox = hl.querySelector('.hl-more'), moreTitle = hl.querySelector('.hl-more-title'), moreList = hl.querySelector('.hl-more-list');
 let hlIdx = 0, hlLastFocus = null, refreshMore = null;
@@ -661,6 +702,7 @@ function fillHL(i) {
     li.append(wrap);
     const dur = document.createElement('span'); dur.className = 'trk-d'; dur.textContent = t.ms ? clock(t.ms) : ''; li.dataset.fullTime = dur.textContent; li.append(dur);
     const prog = document.createElement('span'); prog.className = 'prog'; li.append(prog);
+    if (t.lyrics) addLyrics(li, wrap, t);
     return li;
   }));
   hlLinks.classList.remove('expanded');
